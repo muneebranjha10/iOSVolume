@@ -9,6 +9,13 @@ import kotlin.math.max
  * No per-frame allocations. */
 internal object ClassicLandscapeGeometry {
     private fun mix(a:Float,b:Float,t:Float)=a+(b-a)*t
+    /** The rail approaches the real display edge; the full capsule retains
+     * a small breathing gap. Bottom placement mirrors top placement. */
+    fun edgeCenter(slotHeight:Float,thickness:Float,expansion:Float,vertical:Float,d:Float):Float{
+        val gap=mix(.75f,8f,expansion.coerceIn(0f,1f))*d
+        val near=(thickness*.5f+gap).coerceAtMost(slotHeight*.5f)
+        return mix(near,slotHeight-near,vertical.coerceIn(0f,1f))
+    }
     fun shape(out:RectF,d:Float,slotHeight:Float,level:Float,expansion:Float,visible:Float,stretch:Float,hold:Float,vertical:Float,compact:Boolean=false){
         val e=expansion.coerceIn(0f,1f)
         val v=visible.coerceIn(0f,1f)
@@ -23,13 +30,9 @@ internal object ClassicLandscapeGeometry {
         val right=32f*d+base+max(elastic,0f)*17f*d*strength
         val length=(right-left)*mix(.64f,1f,v)*(1f-.045f*squeeze)
         val cx=(left+right)*.5f
-        val rest=mix(7.5f,if(compact)39f else 43f,e)*d
-        val edge=mix(-thickness*.52f,rest,v)
-        val cy=when{
-            vertical<.25f->edge
-            vertical>.75f->slotHeight-edge
-            else->mix(-thickness*.52f,slotHeight*.5f,v)
-        }
+        val rest=edgeCenter(slotHeight,thickness,e,vertical,d)
+        val start=if(vertical>.5f)slotHeight+thickness*.52f else -thickness*.52f
+        val cy=mix(start,rest,v)
         out.set(cx-length*.5f,cy-thickness*.5f,cx+length*.5f,cy+thickness*.5f)
     }
 }

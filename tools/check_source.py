@@ -72,3 +72,10 @@ assert 'if(!installedLocked || committed)suppressNative()' in module
 assert 'if(installedLocked)return' in module[module.index('private fun capture()'):]
 assert 'repairLockPosition' not in module
 print('PASS: native lock-window layout and capture guards present')
+
+# Landscape rail should follow real screen edges, with symmetric geometry.
+assert 'if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()' in module
+geometry = (src / 'ClassicLandscapeGeometry.kt').read_text()
+assert 'mix(.75f,8f,expansion.coerceIn(0f,1f))' in geometry
+assert 'ClassicLandscapeGeometry.edgeCenter(height.toFloat(),h,expansion,horizontalVerticalAnchor,d)' in capsule
+print('PASS: landscape physical edge and shared geometry guards present')

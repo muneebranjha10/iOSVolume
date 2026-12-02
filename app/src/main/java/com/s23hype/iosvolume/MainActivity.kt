@@ -377,7 +377,7 @@ class MainActivity : Activity() {
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
         header.addView(DepthEmblem(this,0),LinearLayout.LayoutParams(-1,dp(108)))
         header.addView(text("Make it yours",29f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.035f})
-        header.addView(text("${tr("Public Beta")} 0.9.24  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("${tr("Public Beta")} 0.9.25  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -549,7 +549,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("0.9.24 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("0.9.25 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(action("Public Beta information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.reviewBeta()},LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -830,7 +830,12 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
         val left=phone.left+w*.035f;val right=phone.right-barW-w*.035f
         val restX=left+(right-left)*side
         val x=if(settings.horizontalBar)lerpDemo(if(side>.75f)phone.right else if(side<.25f)phone.left-barW else restX,restX,demoReveal)else restX
-        val top=if(settings.horizontalBar){val fullH=h*.17f;val fullTop=phone.top+(h-fullH)*vertical;val thinCenter=if(vertical<.25f)fullTop+fullH*.094f else if(vertical>.75f)fullTop+fullH*.906f else fullTop+fullH*.5f;lerpDemo(thinCenter,fullTop+fullH*.5f,expansion)-barH/2f}else phone.top+h*.065f+(h*.83f-barH)*vertical
+        val top=if(settings.horizontalBar){
+            val unit=h/360f
+            val slotH=80f*unit
+            val slotTop=phone.top+(h-slotH)*vertical
+            slotTop+ClassicLandscapeGeometry.edgeCenter(slotH,barH,expansion,vertical,unit)-barH/2f
+        }else phone.top+h*.065f+(h*.83f-barH)*vertical
         capsule.set(x,top,x+barW,top+barH)
         if(settings.horizontalBar && settings.portraitLandscape){
             val unit=minOf(w/740f,h/360f)
@@ -878,7 +883,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
                     if(settings.horizontalBar){
                         val unit=minOf(phone.width()/740f,h/360f)
                         val bw=if(settings.portraitLandscape)230f*unit else phone.width()*.235f
-                        val bh=if(settings.portraitLandscape)100f*unit else h*.17f
+                        val bh=if(settings.portraitLandscape)100f*unit else 80f*h/360f
                         val margin=if(settings.portraitLandscape)0f else phone.width()*.035f
                         val x=((e.x-phone.left-margin-bw/2f)/(phone.width()-2*margin-bw).coerceAtLeast(1f)).coerceIn(0f,1f)
                         val y=((e.y-phone.top-bh/2f)/(h-bh).coerceAtLeast(1f)).coerceIn(0f,1f)

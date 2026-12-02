@@ -282,7 +282,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun currentShape():RectF = RectF(shape)
     fun restingShape(value:Float, windowWidth:Int):RectF {
         if(horizontalBar && palette.portraitLandscape)return RectF().also{ClassicLandscapeGeometry.shape(it,d,dp(100f),value,1f,1f,0f,0f,horizontalVerticalAnchor,palette.compactSize)}
-        if(horizontalBar){val w=dp(if(palette.compactSize)156f else 170f);val h=dp(if(palette.compactSize)52f else 58f);val cx=windowWidth/2f;return RectF(cx-w/2f,dp(40f)-h/2f,cx+w/2f,dp(40f)+h/2f)}
+        if(horizontalBar){val w=dp(if(palette.compactSize)156f else 170f);val h=dp(if(palette.compactSize)52f else 58f);val cx=windowWidth/2f;val cy=ClassicLandscapeGeometry.edgeCenter(dp(80f),h,1f,horizontalVerticalAnchor,d);return RectF(cx-w/2f,cy-h/2f,cx+w/2f,cy+h/2f)}
         val w=dp(if(palette.compactSize)52f else 58f)
         val inset=dp(if(palette.compactSize)39f else 43f)
         val cx=if(rightSide) windowWidth-inset else inset
@@ -516,8 +516,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val travel=if(exiting)vis*vis*(3f-2f*vis) else vis
         val startX=if(horizontalAnchor<.25f)-w/2f else if(horizontalAnchor>.75f)width+w/2f else rest
         val cx=lerp(startX,rest,travel)
-        val thinY=if(horizontalVerticalAnchor<.25f)dp(7.5f) else if(horizontalVerticalAnchor>.75f)height-dp(7.5f) else dp(40f)
-        val cy=lerp(thinY,dp(40f),expansion)
+        val cy=ClassicLandscapeGeometry.edgeCenter(height.toFloat(),h,expansion,horizontalVerticalAnchor,d)
         val left=(cx-w/2f-dp(10f)*strength*max(-elastic,0f)*vis).coerceAtLeast(if(vis>.99f)0f else -width.toFloat())
         val right=(cx+w/2f+dp(10f)*strength*max(elastic,0f)*vis).coerceAtMost(if(vis>.99f)width.toFloat() else width*2f)
         shape.set(left,cy-h/2f,right,cy+h/2f)

@@ -1208,7 +1208,9 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         }else capsule?.syncActualVolume(lastObserved.toFloat()/maxVolume)
     }
     private fun planned(forceCapsule:Boolean=false): Rect {
-        val bounds = safeBounds()
+        // Landscape HUD is edge-anchored, not status/navigation-inset anchored.
+        // Keyguard continues using its native OEM window without attribute changes.
+        val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
         if(settings.horizontalBar){
             val sw=px(if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
