@@ -139,11 +139,11 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun hardwarePress(){
         if(palette.pressDepth && showTarget>0f)pulseEdge()
     }
-    private fun pressAmount(vis:Float):Float=if(palette.pressDepth)edgePulse.coerceIn(0f,1f)*vis else 0f
+    private fun pressAmount(vis:Float):Float=if(palette.pressDepth && palette.motionFactor(palette.pressAmount)>0f)edgePulse.coerceIn(0f,1f)*vis else 0f
     private fun displaceForPress(vis:Float){
         val amount=pressAmount(vis)
         if(amount<.001f)return
-        val push=dp(3.5f)*amount
+        val push=dp(3.5f)*amount*palette.motionFactor(palette.pressAmount)
         if(horizontalBar){
             val dy=if(horizontalVerticalAnchor>.75f)-push else push
             shape.offset(0f,dy)
@@ -167,7 +167,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val middle=(from+to)*.5f
         val span=(to-from)*.5f
         val edge=if(mirrored)cross else 0f
-        val tip=edge+(if(mirrored)-1f else 1f)*dp(6.5f)*amount
+        val tip=edge+(if(mirrored)-1f else 1f)*dp(6.5f)*amount*palette.motionFactor(palette.pressAmount)
         edgePath.reset()
         if(horizontal){
             edgePath.moveTo(from,edge)
@@ -261,6 +261,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             removeCallbacks(expandThin);temporaryExpansion=false;compactMode=false;expandTarget=1f;titleVisible=true;start()
         }
         horizontalAnchor=settings.landscapePositionX;horizontalVerticalAnchor=settings.landscapeY
+        liquid.waveScale=settings.motionFactor(settings.waveAmount)
         palette=settings;rightSide = settings.right; cyan = settings.cyan; motionStyle=settings.motion; materialTheme=settings.sliderTheme;heavyGlass=settings.glassStrength==1;liquidBlur=settings.liquidBlur && settings.blurRadiusDp>0;liquidMaterial.configure(settings);edgeGlow.configure(settings);backdropDirty=true;invalidate()
     }
     fun clearBackdrop() { frame = null; backgroundShader = null; rawShader=null; backdropDirty = true; invalidate() }
@@ -278,6 +279,13 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         stretch = 0f; stretchVelocity = 0f; stretchTarget = 0f; stretchUntil = 0L
         pulseEdge()
         start()
+    }
+    // Settings-only sandbox calls this; no audio or SystemUI action.
+    fun previewExpansion(full:Boolean){
+        if(showTarget==0f)reopen()
+        if(!full && palette.keepFull)return
+        compactMode=!full;expandTarget=if(full)1f else 0f
+        titleVisible=full;start()
     }
     fun currentShape():RectF = RectF(shape)
     fun restingShape(value:Float, windowWidth:Int):RectF {
@@ -368,18 +376,23 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             if (SystemClock.uptimeMillis() >= edgeUntil) edgePulseTarget = 0f
             val steps = ceil(elapsed * 120f).toInt().coerceIn(1,12)
             val dt = elapsed / steps
+            val fillRate=palette.motionFactor(palette.fillSpeed)
+            val shapeRate=palette.motionFactor(if(compactMode)palette.shrinkSpeed else palette.expandSpeed)
+            val revealRate=palette.motionFactor(if(showTarget==0f)palette.closeSpeed else palette.openSpeed)
+            val stretchRate=palette.motionFactor(palette.stretchSpeed)
+            val damp=palette.motionFactor(palette.springDamping)
             repeat(steps) {
                 val fillK=if(palette.fluidMotion)300f else 410f
                 val fillD=if(palette.fluidMotion)29f else 35f
-                velocity += ((target-level)*fillK - velocity*fillD)*dt; level += velocity*dt
+                velocity += ((target-level)*fillK*fillRate*fillRate - velocity*fillD*fillRate*damp)*dt; level += velocity*dt
                 if(level<0f || level>1f){level=level.coerceIn(0f,1f);velocity=0f}
                 val stiffness=if(palette.fluidMotion){if(compactMode)470f else 390f}else if(compactMode)530f else 405f
                 val damping=if(palette.fluidMotion){if(compactMode)40f else 35f}else if(compactMode)39f else 34f
-                shapeVelocity += ((expandTarget-expanded)*stiffness - shapeVelocity*damping)*dt; expanded += shapeVelocity*dt
+                shapeVelocity += ((expandTarget-expanded)*stiffness*shapeRate*shapeRate - shapeVelocity*damping*shapeRate*damp)*dt; expanded += shapeVelocity*dt
                 val revealK=if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
                 val revealD=if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
-                showVelocity += ((showTarget-shown)*revealK - showVelocity*revealD)*dt; shown += showVelocity*dt
-                stretchVelocity += ((stretchTarget-stretch)*(if(palette.fluidMotion)270f else 330f) - stretchVelocity*(if(palette.fluidMotion)22f else 26f))*dt
+                showVelocity += ((showTarget-shown)*revealK*revealRate*revealRate - showVelocity*revealD*revealRate*damp)*dt; shown += showVelocity*dt
+                stretchVelocity += ((stretchTarget-stretch)*(if(palette.fluidMotion)270f else 330f)*stretchRate*stretchRate - stretchVelocity*(if(palette.fluidMotion)22f else 26f)*stretchRate*damp)*dt
                 stretch += stretchVelocity*dt
                 edgeVelocity += ((edgePulseTarget-edgePulse)*820f-edgeVelocity*39f)*dt
                 edgePulse += edgeVelocity*dt
@@ -413,7 +426,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(horizontalBar){drawHorizontal(c);return}
         val t = expanded.coerceIn(0f,1f); val vis = shown.coerceIn(0f,1f)
         // Recompute geometry so refraction, rim, fill and icon all follow the stretch.
-        val elastic = stretch.coerceIn(-1.12f,1.12f)
+        val elastic = (stretch*palette.motionFactor(palette.stretchAmount)).coerceIn(-1.12f,1.12f)
         // Reference: the lower cap is nearly stationary; the upper cap rises
         // as volume changes and the body expands horizontally from its center.
         val progress = level.coerceIn(0f,1f)
@@ -501,7 +514,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private fun drawHorizontal(c:Canvas){
         val vis=shown.coerceIn(0f,1f)
         val progress=level.coerceIn(0f,1f)
-        val elastic=stretch.coerceIn(-1f,1f)
+        val elastic=(stretch*palette.motionFactor(palette.stretchAmount)).coerceIn(-1f,1f)
         // Same compact state and spring as the portrait rail, rotated into landscape.
         val expansion=expanded.coerceIn(0f,1f)
         val exiting=showTarget==0f
@@ -520,7 +533,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val left=(cx-w/2f-dp(10f)*strength*max(-elastic,0f)*vis).coerceAtLeast(if(vis>.99f)0f else -width.toFloat())
         val right=(cx+w/2f+dp(10f)*strength*max(elastic,0f)*vis).coerceAtMost(if(vis>.99f)width.toFloat() else width*2f)
         shape.set(left,cy-h/2f,right,cy+h/2f)
-        if(palette.portraitLandscape)ClassicLandscapeGeometry.shape(shape,d,height.toFloat(),progress,expansion,vis,stretch,holdSqueeze,horizontalVerticalAnchor,palette.compactSize)
+        if(palette.portraitLandscape)ClassicLandscapeGeometry.shape(shape,d,height.toFloat(),progress,expansion,vis,elastic,holdSqueeze,horizontalVerticalAnchor,palette.compactSize)
         displaceForPress(vis)
         drawPressDepth(c,vis)
         val actualH=shape.height()

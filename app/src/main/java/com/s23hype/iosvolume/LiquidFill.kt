@@ -11,6 +11,7 @@ internal class LiquidFill {
     private var speed=0f
     private var phase=0f
     private var energy=0f
+    var waveScale=1f
     fun reset(level:Float) { previous=level; bend=0f; speed=0f; energy=0f }
     fun advance(level:Float,dt:Float):Boolean {
         if(previous.isNaN())reset(level)
@@ -29,7 +30,7 @@ internal class LiquidFill {
         val f=level.coerceIn(0f,1f)
         val y=r.bottom-r.height()*f
         val limit=min(y-r.top,r.bottom-y).coerceAtLeast(0f)
-        val amp=if(style==0)0f else (bend*r.width()*.40f).coerceIn(-limit*.8f,limit*.8f)
+        val amp=if(style==0)0f else (bend*r.width()*.40f*waveScale).coerceIn(-limit*.8f,limit*.8f)
         path.reset();path.moveTo(r.left,y)
         path.cubicTo(r.left+r.width()*.26f,y-amp,r.right-r.width()*.26f,y-amp,r.right,y)
         path.lineTo(r.right,r.bottom);path.lineTo(r.left,r.bottom);path.close()
@@ -40,7 +41,7 @@ internal class LiquidFill {
         val f=level.coerceIn(0f,1f)
         val x=r.left+r.width()*f
         val limit=min(x-r.left,r.right-x).coerceAtLeast(0f)
-        val amp=if(style==0)0f else (bend*r.height()*.40f).coerceIn(-limit*.8f,limit*.8f)
+        val amp=if(style==0)0f else (bend*r.height()*.40f*waveScale).coerceIn(-limit*.8f,limit*.8f)
         path.reset()
         if(f<=0f)return path
         path.moveTo(x,r.top)

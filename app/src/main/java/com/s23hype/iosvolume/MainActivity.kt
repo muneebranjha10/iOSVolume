@@ -64,6 +64,14 @@ class MainActivity : Activity() {
     private lateinit var stepHaptics:Switch
     private lateinit var batteryGlass:Switch
     private lateinit var hudDuration:GlassChoice
+    private lateinit var customMotionSwitch:Switch
+    private lateinit var motionSandbox:CapsuleView
+    private lateinit var motionSandboxFrame:FrameLayout
+    private val motionLabels=ArrayList<TextView>()
+    private val motionSliders=ArrayList<SeekBar>()
+    private var sandboxLevel=.55f
+    private var sandboxFull=true
+    private var sandboxConfig:VolumeSettings?=null
     private lateinit var compactSizeSwitch:Switch
     private lateinit var bodyRefractionSwitch:Switch
     private lateinit var fluidMotionSwitch:Switch
@@ -84,7 +92,7 @@ class MainActivity : Activity() {
     private lateinit var footer:View
     private val pageGroups=linkedMapOf<Int,MutableList<View>>()
     private var currentPage=0
-    private val pageNames=listOf("Overview","Appearance","Colors & lighting","Layout & motion","Volume controls","About")
+    private val pageNames=listOf("Overview","Appearance","Colors & lighting","Layout & motion","Volume controls","About","Animation studio")
     private lateinit var atmosphere: SettingsAtmosphere
     private val panels=mutableListOf<LinearLayout>()
     private val glassViews=mutableListOf<View>()
@@ -171,6 +179,12 @@ class MainActivity : Activity() {
         stepHaptics.isChecked=settings.stepHaptics
         batteryGlass.isChecked=settings.batteryGlass
         hudDuration.select(settings.hudDuration,animate)
+        customMotionSwitch.isChecked=settings.customMotion
+        val motionValues=listOf(settings.openSpeed,settings.closeSpeed,settings.expandSpeed,settings.shrinkSpeed,settings.fillSpeed,settings.springDamping,settings.stretchSpeed,settings.stretchAmount,settings.waveAmount,settings.pressAmount)
+        val motionMin=listOf(50,50,50,50,50,75,50,0,0,0)
+        val motionNames=listOf("Opening speed","Closing speed","Expansion speed","Shrinking speed","Volume fill speed","Spring damping","Stretch return speed","Stretch strength","Liquid wave intensity","Button press strength")
+        for(i in motionSliders.indices){motionSliders[i].progress=motionValues[i]-motionMin[i];motionSliders[i].isEnabled=settings.customMotion;motionLabels[i].alpha=if(settings.customMotion)1f else .5f;motionLabels[i].text="${tr(motionNames[i])} · ${motionValues[i]}%"}
+        refreshMotionSandbox()
         compactSizeSwitch.isChecked=settings.compactSize
         bodyRefractionSwitch.isChecked=settings.bodyRefraction
         fluidMotionSwitch.isChecked=settings.fluidMotion
@@ -201,6 +215,17 @@ class MainActivity : Activity() {
         preview.applySettings(previewConfig.copy(thinFirst=settings.thinFirst && !settings.keepFull),animate,previewLandscape)
         opticsPreview.applySettings(previewConfig.copy(thinFirst=false),animate,previewLandscape)
         updating=false
+    }
+    private fun refreshMotionSandbox(){
+        if(!::motionSandbox.isInitialized)return
+        val cfg=previewSettings()
+        if(cfg==sandboxConfig)return
+        val geometryChanged=sandboxConfig?.horizontalBar!=cfg.horizontalBar || sandboxConfig?.portraitLandscape!=cfg.portraitLandscape
+        sandboxConfig=cfg
+        val sw=if(cfg.horizontalBar)if(cfg.portraitLandscape)230 else 204 else 100
+        val sh=if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
+        if(geometryChanged)motionSandbox.layoutParams=FrameLayout.LayoutParams(dp(sw),dp(sh),Gravity.CENTER)
+        motionSandbox.setStyle(cfg)
     }
     private fun colorLabel(color:Int):String=if(color==0)tr("Auto") else String.format(java.util.Locale.US,"#%06X",color and 0xffffff)
     private fun chooseColor(title:String,current:Int,defaultColor:Int,change:(Int)->Unit){
@@ -324,6 +349,7 @@ class MainActivity : Activity() {
         val visible=pageGroups[currentPage].orEmpty()
         for(group in panels){group.animate().cancel();group.alpha=1f;group.translationY=0f;group.scaleX=1f;group.scaleY=1f;group.visibility=if(group in visible)View.VISIBLE else View.GONE}
         if(currentPage!=3)preview.stopDemo()
+        if(currentPage!=6)motionSandbox.dispose() else {motionSandbox.open(settings.thinFirst && !settings.keepFull);sandboxFull=!settings.thinFirst || settings.keepFull}
         if(currentPage!=1)opticsPreview.stopDemo()
         val entering=if(currentPage==0)listOf(hero)+ (0 until menu.childCount).map{menu.getChildAt(it)} else visible
         val direction=if(currentPage==0 && previous!=0)-1f else 1f
@@ -386,12 +412,12 @@ class MainActivity : Activity() {
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
         header.addView(DepthEmblem(this,0),LinearLayout.LayoutParams(-1,dp(108)))
         header.addView(text("Make it yours",29f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.035f})
-        header.addView(text("${tr("Public Beta")} 0.9.26  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("${tr("Public Beta")} 0.9.27  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         body.addView(menu,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(17)})
-        val entries=listOf(Triple("Appearance","Glass, blur and refraction","◈"),Triple("Colors & lighting","Fill, icons and edge glow","◉"),Triple("Layout & motion","Position, preview and animation","≋"),Triple("Volume controls","Mixer, calls and individual apps","☷"),Triple("About","Beta information and support","ⓘ"))
+        val entries=listOf(Triple("Appearance","Glass, blur and refraction","◈"),Triple("Colors & lighting","Fill, icons and edge glow","◉"),Triple("Layout & motion","Position, preview and animation","≋"),Triple("Volume controls","Mixer, calls and individual apps","☷"),Triple("About","Beta information and support","ⓘ"),Triple("Animation studio","Advanced spring and motion controls","↝"))
         entries.forEachIndexed{i,item->menu.addView(menuRow(item.first,item.second,item.third,i+1),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})}
         val appearance=section("App theme")
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
@@ -559,6 +585,53 @@ class MainActivity : Activity() {
         val animations=section("Animation style")
         motion=GlassChoice(this,listOf("Classic","Wave","Particles")){update(settings.copy(motion=it));preview.playDemo()}
         animations.addView(motion,LinearLayout.LayoutParams(-1,dp(48)))
+        animations.addView(action("Animation studio"){showPage(6,true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        val studio=section("Animation studio")
+        studio.addView(text("Preview uses the real capsule renderer. No device volume is changed.",12f,0xffaab7ca.toInt()))
+        motionSandboxFrame=FrameLayout(this).apply{background=shape(0xff29374b.toInt(),20);clipChildren=true;clipToPadding=true}
+        motionSandbox=CapsuleView(this,sandboxLevel,{value->sandboxLevel=value;motionSandbox.syncActualVolume(value)},{},{})
+        motionSandbox.markHandedOff()
+        motionSandboxFrame.addView(motionSandbox,FrameLayout.LayoutParams(dp(100),dp(230),Gravity.CENTER))
+        studio.addView(motionSandboxFrame,LinearLayout.LayoutParams(-1,dp(240)).apply{topMargin=dp(10)})
+        studio.addView(action("Switch preview orientation"){previewLandscape=!previewLandscape;render(false);motionSandbox.open(false);sandboxFull=true},LinearLayout.LayoutParams(-1,dp(44)))
+        fun sandboxRow(first:String,second:String,one:()->Unit,two:()->Unit){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            row.addView(action(first,one),LinearLayout.LayoutParams(0,dp(44),1f))
+            row.addView(action(second,two),LinearLayout.LayoutParams(0,dp(44),1f).apply{marginStart=dp(6)})
+            studio.addView(row,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
+        }
+        sandboxRow("Open panel","Close panel",{motionSandbox.open(false);sandboxFull=true},{motionSandbox.collapse()})
+        sandboxRow("Volume up","Volume down",{sandboxLevel=(sandboxLevel+.15f).coerceAtMost(1f);motionSandbox.reopen();motionSandbox.hardwarePress();motionSandbox.setVolume(sandboxLevel)},{sandboxLevel=(sandboxLevel-.15f).coerceAtLeast(0f);motionSandbox.reopen();motionSandbox.hardwarePress();motionSandbox.setVolume(sandboxLevel)})
+        sandboxRow("Expand panel","Shrink panel",{motionSandbox.previewExpansion(true);sandboxFull=true},{motionSandbox.previewExpansion(false);sandboxFull=settings.keepFull})
+        val advanced=section("Advanced motion")
+        customMotionSwitch=Switch(this).apply{text=tr("Custom animation controls");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(customMotion=checked))}}
+        advanced.addView(customMotionSwitch,LinearLayout.LayoutParams(-1,dp(52)))
+        advanced.addView(text("100% preserves original motion. Lower speed is slower; lower damping is bouncier.",12f,0xffaab7ca.toInt()))
+        motionLabels.add(text("Opening speed",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(100,"Opening speed"){update(settings.copy(openSpeed=it+50),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Closing speed",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(100,"Closing speed"){update(settings.copy(closeSpeed=it+50),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Expansion speed",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(100,"Expansion speed"){update(settings.copy(expandSpeed=it+50),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Shrinking speed",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(100,"Shrinking speed"){update(settings.copy(shrinkSpeed=it+50),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Volume fill speed",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(100,"Volume fill speed"){update(settings.copy(fillSpeed=it+50),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Spring damping",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(55,"Spring damping"){update(settings.copy(springDamping=it+75),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Stretch return speed",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(100,"Stretch return speed"){update(settings.copy(stretchSpeed=it+50),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Stretch strength",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(150,"Stretch strength"){update(settings.copy(stretchAmount=it+0),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Liquid wave intensity",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(150,"Liquid wave intensity"){update(settings.copy(waveAmount=it+0),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        motionLabels.add(text("Button press strength",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
+        motionSliders.add(tuningSlider(150,"Button press strength"){update(settings.copy(pressAmount=it+0),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        val motionPresets=section("Motion presets")
+        motionPresets.addView(action("Smooth motion"){update(settings.copy(customMotion=true,openSpeed=85,closeSpeed=90,expandSpeed=85,shrinkSpeed=90,fillSpeed=85,springDamping=110,stretchSpeed=85,stretchAmount=75,waveAmount=80,pressAmount=85))},LinearLayout.LayoutParams(-1,dp(46)))
+        motionPresets.addView(action("Snappy motion"){update(settings.copy(customMotion=true,openSpeed=135,closeSpeed=135,expandSpeed=130,shrinkSpeed=135,fillSpeed=135,springDamping=110,stretchSpeed=135,stretchAmount=80,waveAmount=70,pressAmount=100))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        motionPresets.addView(action("Bouncy motion"){update(settings.copy(customMotion=true,openSpeed=100,closeSpeed=100,expandSpeed=95,shrinkSpeed=95,fillSpeed=95,springDamping=80,stretchSpeed=90,stretchAmount=140,waveAmount=130,pressAmount=125))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        motionPresets.addView(action("Reset motion controls"){update(settings.copy(customMotion=false,openSpeed=100,closeSpeed=100,expandSpeed=100,shrinkSpeed=100,fillSpeed=100,springDamping=100,stretchSpeed=100,stretchAmount=100,waveAmount=100,pressAmount=100))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         val visibility=section("Mixer controls")
         lockscreenBar=Switch(this).apply{text=tr("Custom bar on lock screen");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(lockscreenBar=checked))}}
         visibility.addView(lockscreenBar,LinearLayout.LayoutParams(-1,dp(52)))
@@ -577,7 +650,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("0.9.26 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("0.9.27 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(action("Public Beta information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.reviewBeta()},LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -589,6 +662,7 @@ class MainActivity : Activity() {
         pageGroups[3]=mutableListOf(position,behavior,ios,animations)
         pageGroups[4]=mutableListOf(visibility,apps)
         pageGroups[5]=mutableListOf(about)
+        pageGroups[6]=mutableListOf(studio,advanced,motionPresets)
         // Keep a single view instance for each setting; move call and cyan controls into their relevant menus.
         behavior.removeView(cyan);colors.addView(cyan,LinearLayout.LayoutParams(-1,dp(48)))
         behavior.removeView(mediaDuringCalls);visibility.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
@@ -627,7 +701,7 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content).setPositiveButton(tr("Close"),null).show()
     }
     override fun onResume(){super.onResume();if(::atmosphere.isInitialized)atmosphere.resumeMotion()}
-    override fun onPause(){flushSettings();if(::atmosphere.isInitialized)atmosphere.pauseMotion();if(::preview.isInitialized)preview.stopDemo();if(::opticsPreview.isInitialized)opticsPreview.stopDemo();super.onPause()}
+    override fun onPause(){if(::motionSandbox.isInitialized)motionSandbox.dispose();flushSettings();if(::atmosphere.isInitialized)atmosphere.pauseMotion();if(::preview.isInitialized)preview.stopDemo();if(::opticsPreview.isInitialized)opticsPreview.stopDemo();super.onPause()}
     override fun onDestroy(){
         flushSettings();welcome?.dismiss();welcome=null
         themeAnimator?.cancel();if(::atmosphere.isInitialized)atmosphere.pauseMotion()

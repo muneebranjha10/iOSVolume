@@ -88,3 +88,13 @@ assert 'return source.forDisplay(landscape)' in module
 assert 'settings.copy(portraitX=next.landscapeX,portraitY=next.landscapeY)' in activity
 assert 'portraitStyle.select(settings.portraitBarStyle,animate)' in activity
 print('PASS: independent portrait horizontal style and position guards present')
+
+# Animation Studio settings and actual renderer wiring.
+assert 'val customMotion:Boolean=false' in fields
+assert 'pageGroups[6]=mutableListOf(studio,advanced,motionPresets)' in activity
+assert 'motionSandbox=CapsuleView' in activity
+for key in ["openSpeed","closeSpeed","expandSpeed","shrinkSpeed","fillSpeed","springDamping","stretchSpeed","stretchAmount","waveAmount","pressAmount"]:
+    assert 'val '+key+':Int=100' in fields
+    assert 'settings.copy('+key+'=it+' in activity
+    assert 'palette.'+key in capsule
+print('PASS: optional animation studio controls and capsule wiring present')

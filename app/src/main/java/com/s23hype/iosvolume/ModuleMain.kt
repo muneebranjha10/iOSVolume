@@ -1603,7 +1603,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         main.removeCallbacks(postMixerDismiss);main.removeCallbacks(tick)
         capsule?.collapse()
         // The native dismiss animator must not change the root during our exit.
-        main.removeCallbacks(finishDismiss);main.postDelayed(finishDismiss,if(settings.horizontalBar && !settings.portraitLandscape && capsule?.isCompact()!=true)400L else 650L)
+        main.removeCallbacks(finishDismiss)
+        val base=if(settings.horizontalBar && !settings.portraitLandscape && capsule?.isCompact()!=true)400L else 650L
+        val delay=if(settings.customMotion)(base/settings.motionFactor(settings.closeSpeed)*1.35f).toLong().coerceIn(400L,1800L)else base
+        main.postDelayed(finishDismiss,delay)
     }
     fun close(fromStop:Boolean=false) {
         if (closed) return

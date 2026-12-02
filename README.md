@@ -1,4 +1,4 @@
-# iOSVolume — 0.9.26 Public Beta
+# iOSVolume — 0.9.27 Public Beta
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -59,3 +59,5 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 0.9.25: horizontal landscape HUD uses physical display bounds instead of system-bar insets while unlocked. Both horizontal styles use mirrored top/bottom geometry, with a 0.75 dp thin-state edge gap and 8 dp full-state gap. Preview and mixer resting origin follow the geometry. Existing status-bar policy, portrait and lock-screen window handling are retained. Device testing required, especially around display cutouts and system icons.
 
 0.9.26: independent portrait volume style (Default capsule, Stacked glass, Classic horizontal), portrait horizontal position and vertical position, orientation-selectable previews and shared horizontal HUD renderer. Portrait defaults to the original vertical capsule; horizontal mode defaults to top center when selected. Landscape preferences and optional refinements retained. Device testing required, including lock-screen native layout and display cutouts.
+
+0.9.27: Animation Studio with ten optional motion controls, bounded spring time scaling, three presets, reset and an actual CapsuleView sandbox with synthetic background and no audio writes. Applies to the capsule in both orientations; does not customize launcher animations or mixer morphs. Default custom motion off. Device testing required.
