@@ -87,13 +87,15 @@ internal class VolumeOptics(private val density:Float){
                     else normal=q.x>q.y?float2(sign(p.x),0.0):float2(0.0,sign(p.y));
                 }
                 float2 uv=clamp(p/max(halfSize,float2(1.0)),float2(-1.0),float2(1.0));
-                float2 body=uv*(0.78+0.22*dot(uv,uv));
-                // One body sample, continuous from the center to the edges.
-                float2 bodyLimit=max(halfSize*0.85,float2(1.0));
-                float2 bodyOffset=clamp(body*bodyStrength,-bodyLimit,bodyLimit);
-                float2 coord=pos-normal*bendStrength*bend-bodyOffset;
+                // Full-body mode uses ONE smoothly curved displacement field.
+                // No edge lens is added on top of it, and no chromatic resampling.
+                float2 amplitude=min(float2(bodyStrength),halfSize*0.36);
+                float profile=0.66+0.34*clamp(dot(uv,uv)*0.5,0.0,1.0);
+                float2 unifiedOffset=uv*amplitude*profile;
+                float2 displacement=bodyStrength>0.0?unifiedOffset:normal*bendStrength*bend;
+                float2 coord=pos-displacement;
                 half4 col=image.eval(coord);
-                if(strength>0.5 && bend>0.12){
+                if(bodyStrength<=0.0 && strength>0.5 && bend>0.12){
                     float2 split=normal*min(bendStrength*0.035,1.5)*bend;
                     col.r=mix(col.r,image.eval(coord-split).r,half(bend*0.48));
                     col.b=mix(col.b,image.eval(coord+split).b,half(bend*0.48));

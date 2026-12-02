@@ -107,14 +107,15 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private var downX=0f
     private var longFired=false
     private var compactTouch=false
+    private var temporaryExpansion=false
     private var titleVisible=false
     private val titlePaint=Paint(Paint.ANTI_ALIAS_FLAG).apply{
         textAlign=Paint.Align.CENTER;typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL);textSize=dp(11f)
     }
     private val volumeTitle=UiText.tr(context,"Volume")
     private val expandThin=Runnable{
-        if(palette.holdExpand && dragging && compactTouch && !hasDragged && isShown){
-            compactMode=false;expandTarget=1f;titleVisible=true
+        if(palette.holdExpand && !palette.keepFull && dragging && compactTouch && !hasDragged && isShown){
+            temporaryExpansion=true;compactMode=false;expandTarget=1f;titleVisible=true
             if(palette.stepHaptics)performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
             start()
         }
@@ -131,29 +132,63 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             shape.bottom+gap+h<=height->shape.bottom+gap
             else->return // do not draw a label on top of a slider when space is constrained
         }
-        titlePaint.color=Color.argb((alpha*.26f).toInt(),0,0,0)
-        c.drawRoundRect(x-half,y,x+half,y+h,dp(6f),dp(6f),titlePaint)
+        // Floating text only. No rectangle, pill or background surface.
         titlePaint.color=Color.argb(alpha,248,248,248)
         c.drawText(volumeTitle,x,y+h*.5f-(titlePaint.ascent()+titlePaint.descent())*.5f,titlePaint)
     }
     fun hardwarePress(){
         if(palette.pressDepth && showTarget>0f)pulseEdge()
     }
-    private fun drawPressDepth(c:Canvas,vis:Float){
-        if(!palette.pressDepth)return
-        val amount=edgePulse.coerceIn(0f,1f)*vis
-        if(amount<.015f)return
-        val saved=c.save();c.clipPath(clip)
-        edgePaint.color=Color.argb((amount*48f).toInt(),0,0,0)
-        val depth=dp(5f)*amount
+    private fun pressAmount(vis:Float):Float=if(palette.pressDepth)edgePulse.coerceIn(0f,1f)*vis else 0f
+    private fun displaceForPress(vis:Float){
+        val amount=pressAmount(vis)
+        if(amount<.001f)return
+        val push=dp(3.5f)*amount
         if(horizontalBar){
-            val y=if(horizontalVerticalAnchor>.75f)shape.bottom else shape.top
-            c.drawOval(shape.centerX()-dp(20f),y-depth,shape.centerX()+dp(20f),y+depth,edgePaint)
+            val dy=if(horizontalVerticalAnchor>.75f)-push else push
+            shape.offset(0f,dy)
+        }else shape.offset(if(rightSide)-push else push,0f)
+    }
+    private fun drawPressDepth(c:Canvas,vis:Float){
+        val amount=pressAmount(vis)
+        if(amount<.015f)return
+        // Independent curved black edge, outside the glass clip.
+        // Use the existing HUD window; never create a second overlay.
+        val horizontal=horizontalBar
+        // A centered horizontal capsule has no adjacent physical edge.
+        if(horizontal && horizontalVerticalAnchor in .02f.. .98f)return
+        val mirrored=if(horizontal)horizontalVerticalAnchor>.5f else rightSide
+        val extent=if(horizontal)width.toFloat() else height.toFloat()
+        val cross=if(horizontal)height.toFloat() else width.toFloat()
+        val center=if(horizontal)shape.centerX() else shape.centerY()
+        val half=min(dp(67f),if(horizontal)shape.width()*.46f else shape.height()*.46f)
+        val from=(center-half).coerceIn(0f,extent)
+        val to=(center+half).coerceIn(0f,extent)
+        val middle=(from+to)*.5f
+        val span=(to-from)*.5f
+        val edge=if(mirrored)cross else 0f
+        val tip=edge+(if(mirrored)-1f else 1f)*dp(6.5f)*amount
+        edgePath.reset()
+        if(horizontal){
+            edgePath.moveTo(from,edge)
+            edgePath.cubicTo(from+span*.40f,edge,middle-span*.52f,tip,middle,tip)
+            edgePath.cubicTo(middle+span*.52f,tip,to-span*.40f,edge,to,edge)
         }else{
-            val x=if(rightSide)shape.right else shape.left
-            c.drawOval(x-depth,shape.centerY()-dp(22f),x+depth,shape.centerY()+dp(22f),edgePaint)
+            edgePath.moveTo(edge,from)
+            edgePath.cubicTo(edge,from+span*.40f,tip,middle-span*.52f,tip,middle)
+            edgePath.cubicTo(tip,middle+span*.52f,edge,to-span*.40f,edge,to)
         }
-        c.restoreToCount(saved)
+        edgePath.close()
+        edgePaint.color=Color.argb((amount*235f).toInt(),0,0,0)
+        c.drawPath(edgePath,edgePaint)
+    }
+    private fun finishTemporaryExpansion(){
+        if(temporaryExpansion && !palette.keepFull){
+            compactMode=true;presses=2;expandTarget=0f
+            // Keep the label alive until the spring shrinks below its fade threshold.
+            start()
+        }
+        temporaryExpansion=false
     }
     private var holdSqueeze=0f
     private var holdTarget=0f
@@ -174,7 +209,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     }
     fun cancelGesture() {
         removeCallbacks(longPress); removeCallbacks(openAfterHaptic); removeCallbacks(compact);removeCallbacks(expandThin)
-        compactTouch=false;titleVisible=false
+        finishTemporaryExpansion();compactTouch=false;titleVisible=false
         dragging=false;longFired=false;holdTarget=0f;stretchTarget=0f;stretchUntil=0L
     }
     private var shown = 0f
@@ -220,9 +255,10 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(horizontalBar!=settings.horizontalBar){
             horizontalBar=settings.horizontalBar;cancelGesture();compactMode=false;expandTarget=1f;expanded=1f;shapeVelocity=0f;start()
         }
+        if(settings.keepFull){temporaryExpansion=false}
         if(settings.keepFull && compactMode){compactMode=false;expandTarget=1f;removeCallbacks(compact);removeCallbacks(expandThin);start()}
         if(palette.holdExpand && !settings.holdExpand && compactTouch && dragging){
-            removeCallbacks(expandThin);compactMode=false;expandTarget=1f;titleVisible=true;start()
+            removeCallbacks(expandThin);temporaryExpansion=false;compactMode=false;expandTarget=1f;titleVisible=true;start()
         }
         horizontalAnchor=settings.landscapePositionX;horizontalVerticalAnchor=settings.landscapeY
         palette=settings;rightSide = settings.right; cyan = settings.cyan; motionStyle=settings.motion; materialTheme=settings.sliderTheme;heavyGlass=settings.glassStrength==1;liquidBlur=settings.liquidBlur && settings.blurRadiusDp>0;liquidMaterial.configure(settings);edgeGlow.configure(settings);backdropDirty=true;invalidate()
@@ -230,7 +266,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun clearBackdrop() { frame = null; backgroundShader = null; rawShader=null; backdropDirty = true; invalidate() }
     fun markHandedOff() { handedOff = true }
     fun open(startCompact: Boolean = false) {
-        titleVisible=false;compactTouch=false;removeCallbacks(expandThin)
+        titleVisible=false;compactTouch=false;temporaryExpansion=false;removeCallbacks(expandThin)
         val useCompact=startCompact && !palette.keepFull
         shown = .04f; expanded = if (useCompact) 0f else 1f; showTarget = 1f
         holdSqueeze=0f;holdTarget=0f;holdVelocity=0f
@@ -350,6 +386,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 holdVelocity+=((holdTarget-holdSqueeze)*850f-holdVelocity*38f)*dt
                 holdSqueeze+=holdVelocity*dt
             }
+            if(compactMode && expanded<.50f && expandTarget==0f)titleVisible=false
             waveMoving=liquid.advance(level,elapsed)
             invalidate()
             if (!waveMoving && abs(holdSqueeze-holdTarget)<.002f && abs(holdVelocity)<.01f && abs(shown-showTarget)<.002f && abs(showVelocity)<.01f && abs(expanded-expandTarget)<.002f && abs(shapeVelocity)<.01f && abs(level-target)<.002f && abs(velocity)<.01f && abs(stretch-stretchTarget)<.002f && abs(stretchVelocity)<.01f && (dragging || stretchTarget==0f) && edgePulseTarget==0f && abs(edgePulse)<.003f && abs(edgeVelocity)<.02f) { shown=showTarget; expanded=expandTarget; level=target; stretch=stretchTarget; edgePulse=0f; edgeVelocity=0f; ticking=false; invalidate() }
@@ -401,6 +438,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val cy=(top+bottom)*.5f
         val actualH=(bottom-top)*lerp(.64f,1f,vis)*(1f-.045f*squeeze)
         shape.set(centerX-actualW*.5f,cy-actualH*.5f,centerX+actualW*.5f,cy+actualH*.5f)
+        displaceForPress(vis)
+        drawPressDepth(c,vis)
         val h = shape.height()
         val radius = actualW*.5f
         val glowPulse=(abs(elastic)*.52f+abs(shapeVelocity)*.08f+edgePulse*.35f).coerceIn(0f,1f)
@@ -441,7 +480,6 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         c.drawPath(fillPath,p)
         if(expansion>.35f)liquid.particles(c,shape,progress,motionStyle,vis*expansion)
         if(expansion>.72f)drawPercentage(c,fillPath,shape.centerX(),shape.top+dp(22f),(opacity*((expansion-.72f)/.28f).coerceIn(0f,1f)).toInt())
-        drawPressDepth(c,vis)
         c.restoreToCount(saved)
         GlassMaterial.hudEdge(c,p,shape,radius,opacity,d,palette,expansion)
         edgeGlow.rim(c,shape,radius,false,vis,expansion,progress,glowPulse)
@@ -484,6 +522,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val right=(cx+w/2f+dp(10f)*strength*max(elastic,0f)*vis).coerceAtMost(if(vis>.99f)width.toFloat() else width*2f)
         shape.set(left,cy-h/2f,right,cy+h/2f)
         if(palette.portraitLandscape)ClassicLandscapeGeometry.shape(shape,d,height.toFloat(),progress,expansion,vis,stretch,holdSqueeze,horizontalVerticalAnchor,palette.compactSize)
+        displaceForPress(vis)
+        drawPressDepth(c,vis)
         val actualH=shape.height()
         val actualY=shape.centerY()
         val radius=actualH/2f
@@ -520,28 +560,10 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val f=c.save();c.clipPath(fill);speaker.draw(c,ix,actualY,iconScale,level,dark,audioGlyph);c.restoreToCount(f)
         }
         if(expansion>.72f)drawPercentage(c,fill,shape.right-dp(25f),actualY,(opacity*((expansion-.72f)/.28f).coerceIn(0f,1f)).toInt())
-        drawPressDepth(c,vis)
         c.restoreToCount(saved)
         GlassMaterial.hudEdge(c,p,shape,radius,opacity,d,palette,expansion)
         edgeGlow.rim(c,shape,radius,true,vis,expansion,progress,glowPulse);lastShape.set(shape)
         drawVolumeTitle(c,expansion,vis)
-    }
-    private fun drawEdgePulse(c: Canvas, expansion: Float, vis: Float, cy: Float) {
-        // A short, inward-curving screen-edge response, separate from the slider.
-        // Fade out in compact mode so it cannot look like a second volume bar.
-        val amount = edgePulse.coerceIn(0f,1f)*expansion*vis
-        if (amount < .015f) return
-        val edge = if (rightSide) width.toFloat() else 0f
-        val sign = if (rightSide) -1f else 1f
-        val depth = dp(8f)*amount*sign
-        val half = dp(38f)
-        edgePath.reset()
-        edgePath.moveTo(edge,cy-half)
-        edgePath.cubicTo(edge,cy-half*.65f,edge+depth,cy-half*.45f,edge+depth,cy)
-        edgePath.cubicTo(edge+depth,cy+half*.45f,edge,cy+half*.65f,edge,cy+half)
-        edgePath.close()
-        edgePaint.color = Color.argb((amount*215f).toInt(),0,0,0)
-        c.drawPath(edgePath,edgePaint)
     }
     fun handle(e: MotionEvent): Boolean {
         when(e.actionMasked) {
@@ -551,7 +573,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 else e.y>=shape.top-dp(10f) && e.y<=shape.bottom+dp(10f) && abs(e.x-shape.centerX())<=dp(24f)
                 if(!shape.contains(e.x,e.y) && !compactHit)return false
                 val wasCompact=compactMode
-                dragging=true;compactTouch=wasCompact;presses=0;edgePulseTarget=0f;edgeUntil=0L
+                dragging=true;compactTouch=wasCompact;temporaryExpansion=false;presses=0;edgePulseTarget=0f;edgeUntil=0L
                 onExpandedByTouch?.invoke();removeCallbacks(compact)
                 if(!wasCompact || !palette.holdExpand){compactMode=false;expandTarget=1f;if(wasCompact)titleVisible=true}
                 hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target;longFired=false
@@ -561,7 +583,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             }
             MotionEvent.ACTION_MOVE -> {
                 if(dragging) {
-                    if((if(horizontalBar)abs(e.x-downX) else abs(e.y-downY))>dp(6f) || (if(horizontalBar)abs(e.y-downY) else abs(e.x-downX))>dp(12f)) { hasDragged=true; removeCallbacks(longPress);removeCallbacks(expandThin);compactMode=false;expandTarget=1f;if(compactTouch)titleVisible=true }
+                    if((if(horizontalBar)abs(e.x-downX) else abs(e.y-downY))>dp(6f) || (if(horizontalBar)abs(e.y-downY) else abs(e.x-downX))>dp(12f)) { hasDragged=true; removeCallbacks(longPress);removeCallbacks(expandThin);compactMode=false;expandTarget=1f;if(compactTouch){titleVisible=true;if(palette.holdExpand && !palette.keepFull)temporaryExpansion=true} }
                     if(hasDragged) {
                         val travel=dp(if(palette.compactSize)156f else 170f)
                         val raw=downLevel+if(horizontalBar)(e.x-downX)/travel else (downY-e.y)/travel
@@ -583,6 +605,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress);removeCallbacks(expandThin)
                 if(compactTouch && !hasDragged && e.actionMasked==MotionEvent.ACTION_UP && !palette.holdExpand){compactMode=false;expandTarget=1f;titleVisible=true;start()}
+                finishTemporaryExpansion()
                 compactTouch=false
                 if(longFired) {
                     longFired=false

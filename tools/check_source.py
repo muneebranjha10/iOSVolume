@@ -53,3 +53,13 @@ assert 'target=next; level=target; velocity=0f' not in capsule
 assert 'settings=landscapeSettings(sessionPreferences)' in module
 assert 'settings=landscapeSettings(settings)' not in module
 print('PASS: vsync touch readback and raw landscape preference guards present')
+
+# 0.9.23: temporary expansion and unified optical path.
+assert 'finishTemporaryExpansion()' in capsule
+assert 'if(temporaryExpansion && !palette.keepFull)' in capsule
+assert 'c.drawRoundRect(x-half,y,x+half,y+h' not in capsule
+assert 'displaceForPress(vis)' in capsule
+optics = (src / 'VolumeOptics.kt').read_text()
+assert 'bodyStrength>0.0?unifiedOffset:normal*bendStrength*bend' in optics
+assert 'bodyStrength<=0.0 && strength>0.5' in optics
+print('PASS: temporary hold, floating text, edge displacement and unified optical guards present')
