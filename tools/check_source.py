@@ -79,3 +79,12 @@ geometry = (src / 'ClassicLandscapeGeometry.kt').read_text()
 assert 'mix(.75f,8f,expansion.coerceIn(0f,1f))' in geometry
 assert 'ClassicLandscapeGeometry.edgeCenter(height.toFloat(),h,expansion,horizontalVerticalAnchor,d)' in capsule
 print('PASS: landscape physical edge and shared geometry guards present')
+
+# Portrait mode is opt-in and uses its own position without overwriting landscape.
+assert 'val portraitBarStyle:Int=0' in fields
+assert 'horizontalBar=portraitBarStyle!=0,portraitLandscape=portraitBarStyle==2' in s
+assert 'landscapeX=portraitX,landscapeY=portraitY' in s
+assert 'return source.forDisplay(landscape)' in module
+assert 'settings.copy(portraitX=next.landscapeX,portraitY=next.landscapeY)' in activity
+assert 'portraitStyle.select(settings.portraitBarStyle,animate)' in activity
+print('PASS: independent portrait horizontal style and position guards present')

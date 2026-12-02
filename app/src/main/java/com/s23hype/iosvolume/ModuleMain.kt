@@ -484,7 +484,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun landscapeSettings(source:VolumeSettings):VolumeSettings {
         val bounds=screenBounds()
         val landscape=bounds.width()>bounds.height()
-        return source.copy(horizontalBar=source.horizontalBar && landscape)
+        return source.forDisplay(landscape)
     }
     private var sessionPreferences=cachedSettings
     private var settings = landscapeSettings(sessionPreferences)
@@ -535,7 +535,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 // Retain the raw selection independently of resolved portrait geometry.
                 sessionPreferences=next
                 // Geometry style is fixed for one transient HUD; the next key uses the new style.
-                val sessionStyle=if(installed)next.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape)else landscapeSettings(sessionPreferences)
+                val resolved=landscapeSettings(sessionPreferences)
+                val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
                 val moved = applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
                 val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction
@@ -1208,7 +1209,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         }else capsule?.syncActualVolume(lastObserved.toFloat()/maxVolume)
     }
     private fun planned(forceCapsule:Boolean=false): Rect {
-        // Landscape HUD is edge-anchored, not status/navigation-inset anchored.
+        // Horizontal HUD in either orientation is edge-anchored, not inset-anchored.
         // Keyguard continues using its native OEM window without attribute changes.
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
         if(settings.horizontalBar){
@@ -1372,7 +1373,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         lastObserved = readLevel() ?: error("Volume state unavailable")
         // Use this session's validated preferences, not another window's cache.
         settings=landscapeSettings(sessionPreferences)
-        Log.i("iOSVolume","HUD layout: display=${screenBounds()}, selectedHorizontal=${sessionPreferences.horizontalBar}, classic=${sessionPreferences.portraitLandscape}, resolvedHorizontal=${settings.horizontalBar}, keepFull=${settings.keepFull}")
+        Log.i("iOSVolume","HUD layout: display=${screenBounds()}, selectedLandscapeHorizontal=${sessionPreferences.horizontalBar}, selectedPortraitStyle=${sessionPreferences.portraitBarStyle}, classic=${settings.portraitLandscape}, resolvedHorizontal=${settings.horizontalBar}, keepFull=${settings.keepFull}")
         val v = CapsuleView(dialog.context, initialVolume, ::adjust, { if(closing && dialog.isShowing)dialog.dismiss() else close() }, ::confirmFrame)
         v.setStyle(settings)
         v.setAudioGlyph(routeIcon,VolumeRoute.isCall(activeAudioStream))

@@ -4,6 +4,10 @@ import android.app.LocaleManager
 import android.os.LocaleList
 internal object UiText {
     private val words=mapOf(
+        "Portrait volume style" to ("Стиль громкости в портретном режиме" to "نمط الصوت في الوضع العمودي"),
+        "Portrait" to ("Портрет" to "عمودي"),
+        "Landscape" to ("Альбом" to "أفقي"),
+        "Portrait and landscape styles and positions are independent. Select either preview to adjust its position." to ("Стили и положения для портретного и альбомного режимов независимы. Выберите предварительный просмотр для настройки положения." to "الأنماط والمواضع مستقلة للوضعين العمودي والأفقي. اختر المعاينة لضبط الموضع."),
         "Compact panel dimensions" to ("Компактный размер панели" to "حجم لوحة أصغر"),
         "Full-surface refraction" to ("Преломление по всей поверхности" to "انكسار على كامل السطح"),
         "Fluid iOS springs" to ("Плавная анимация iOS" to "حركات iOS سلسة"),
