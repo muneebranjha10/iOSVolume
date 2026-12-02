@@ -63,3 +63,12 @@ optics = (src / 'VolumeOptics.kt').read_text()
 assert 'bodyStrength>0.0?unifiedOffset:normal*bendStrength*bend' in optics
 assert 'bodyStrength<=0.0 && strength>0.5' in optics
 print('PASS: temporary hold, floating text, edge displacement and unified optical guards present')
+
+# Lock-screen layout must respect OEM window policy and retain native fallback.
+assert 'if(installedLocked)return' in module
+assert 'if(!installed || closed || nativeExit || installedLocked)return' in module
+assert 'fun lockVisibleArea' in module and 'lockFit=fit' in module
+assert 'if(!installedLocked || committed)suppressNative()' in module
+assert 'if(installedLocked)return' in module[module.index('private fun capture()'):]
+assert 'repairLockPosition' not in module
+print('PASS: native lock-window layout and capture guards present')
