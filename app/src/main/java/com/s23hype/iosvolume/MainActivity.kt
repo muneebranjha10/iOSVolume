@@ -184,10 +184,11 @@ class MainActivity : Activity() {
         batteryGlass.isChecked=settings.batteryGlass
         hudDuration.select(settings.hudDuration,animate)
         customMotionSwitch.isChecked=settings.customMotion
+        customMotionSwitch.isEnabled=!settings.exactIosBar
         val motionValues=listOf(settings.openSpeed,settings.closeSpeed,settings.expandSpeed,settings.shrinkSpeed,settings.fillSpeed,settings.springDamping,settings.stretchSpeed,settings.stretchAmount,settings.waveAmount,settings.pressAmount)
         val motionMin=listOf(50,50,50,50,50,75,50,0,0,0)
         val motionNames=listOf("Opening speed","Closing speed","Expansion speed","Shrinking speed","Volume fill speed","Spring damping","Stretch return speed","Stretch strength","Liquid wave intensity","Button press strength")
-        for(i in motionSliders.indices){motionSliders[i].progress=motionValues[i]-motionMin[i];motionSliders[i].isEnabled=settings.customMotion;motionLabels[i].alpha=if(settings.customMotion)1f else .5f;motionLabels[i].text="${tr(motionNames[i])} · ${motionValues[i]}%"}
+        for(i in motionSliders.indices){motionSliders[i].progress=motionValues[i]-motionMin[i];motionSliders[i].isEnabled=settings.customMotion && !settings.exactIosBar;motionLabels[i].alpha=if(settings.customMotion && !settings.exactIosBar)1f else .5f;motionLabels[i].text="${tr(motionNames[i])} · ${motionValues[i]}%"}
         refreshMotionSandbox()
         exactIosSwitch.isChecked=settings.exactIosBar
         exactMaterialChoice.select(settings.exactMaterial,animate)
@@ -235,7 +236,7 @@ class MainActivity : Activity() {
         val sh=if(cfg.exactIosBar)if(cfg.horizontalBar)112 else 264 else if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
         if(geometryChanged)motionSandbox.layoutParams=FrameLayout.LayoutParams(dp(sw),dp(sh),Gravity.CENTER)
         motionSandbox.setStyle(cfg)
-        if(currentPage==6)bindSandboxBackdrop()
+        if(currentPage==6){if(geometryChanged)motionSandbox.open(cfg.thinFirst && !cfg.keepFull);bindSandboxBackdrop()}
     }
     private fun bindSandboxBackdrop(){
         if(currentPage!=6 || !::motionSandbox.isInitialized || !motionSandbox.isAttachedToWindow)return
@@ -252,7 +253,7 @@ class MainActivity : Activity() {
             sandboxBackdrop=bmp
             frame.background=android.graphics.drawable.BitmapDrawable(resources,bmp).apply{gravity=Gravity.FILL;setFilterBitmap(true)}
         }
-        val radius=settings.blurRadiusDp
+        val radius=previewSettings().blurRadiusDp
         if(sandboxBlurRadius!=radius || sandboxBlurred==null){
             sandboxBlurRadius=radius
             sandboxBlurred=if(radius==0)raw else runCatching{MixerBackdropBlur().apply(raw,radius*resources.displayMetrics.density*raw.width/frame.width.toFloat())}.getOrDefault(raw)
@@ -940,7 +941,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
     fun applySettings(next:VolumeSettings,animate:Boolean,landscape:Boolean){
         val orientationChanged=landscapeDisplay!=landscape
         landscapeDisplay=landscape
-        val changedPosition=orientationChanged || next.right!=settings.right || next.height!=settings.height || next.thinFirst!=settings.thinFirst || next.keepFull!=settings.keepFull || next.portraitLandscape!=settings.portraitLandscape || next.compactSize!=settings.compactSize || next.horizontalBar!=settings.horizontalBar || next.landscapePositionX!=settings.landscapePositionX || next.landscapeY!=settings.landscapeY
+        val changedPosition=orientationChanged || next.exactIosBar!=settings.exactIosBar || next.right!=settings.right || next.height!=settings.height || next.thinFirst!=settings.thinFirst || next.keepFull!=settings.keepFull || next.portraitLandscape!=settings.portraitLandscape || next.compactSize!=settings.compactSize || next.horizontalBar!=settings.horizontalBar || next.landscapePositionX!=settings.landscapePositionX || next.landscapeY!=settings.landscapeY
         if(orientationChanged || next.horizontalBar!=settings.horizontalBar)clearPreview()
         settings=next;materialLens.configure(settings);edgeGlow.configure(settings)
         val targetSide=if(next.horizontalBar)next.landscapePositionX else if(next.right)1f else 0f
@@ -1035,7 +1036,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
         edgeGlow.halo(c,capsule,verticalRadius,false,1f,expansion,level,abs(stretch).coerceIn(0f,1f))
         val optical=settings.sliderTheme==2 && materialLens.draw(c,p,capsule,verticalRadius,wallpaper,255,if(settings.exactIosBar)0x71000000 else 0x301c2331,volumeOptics=true,heavy=settings.glassStrength==1,softSource=blurredWallpaper,hud=true)
         if(!optical)GlassMaterial.hudSurface(c,p,capsule,verticalRadius,if(settings.sliderTheme!=2 || settings.liquidBlur || settings.safeGlass)blurredWallpaper else wallpaper,settings,255)
-        clip.reset();clip.addRoundRect(capsule,verticalRadius,barW/2,Path.Direction.CW)
+        clip.reset();clip.addRoundRect(capsule,verticalRadius,verticalRadius,Path.Direction.CW)
         val save=c.save();c.clipPath(clip);p.color=GlassMaterial.hudFill(settings,255,optical);c.drawPath(liquid.make(capsule,level,settings.motion),p)
         liquid.particles(c,capsule,level,settings.motion,1f);c.restoreToCount(save)
         GlassMaterial.hudEdge(c,p,capsule,verticalRadius,255,resources.displayMetrics.density,settings,expansion)
