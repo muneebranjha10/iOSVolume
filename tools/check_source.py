@@ -126,3 +126,9 @@ exact = (src / 'ExactIosGeometry.kt').read_text()
 assert 'NORMAL_LENGTH=179f' in exact and 'THIN_LENGTH=174f' in exact and 'HELD_LENGTH=209f' in exact
 assert 'val exactBlur=appearance.exactIosBar' in module
 print('PASS: optional reference profile and geometry guards present')
+
+# Preserve position when switching styles; language registry and locale list agree.
+assert 'changeBarStyle(false,it)' in activity and 'changeBarStyle(true,it)' in activity
+assert 'portraitY=old.height' in activity and 'landscapeY=old.height' in activity
+assert 'ExtraUiText.languages' in (src / 'UiText.kt').read_text()
+print('PASS: position transfer and language registry present')

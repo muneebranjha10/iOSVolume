@@ -49,6 +49,23 @@ class MainActivity : Activity() {
     private fun previewSettings()=settings.forDisplay(previewLandscape)
     private fun horizontalPosition(x:Float)=if(previewLandscape)settings.copy(landscapeX=x)else settings.copy(portraitX=x)
     private fun verticalPosition(y:Float)=if(!previewSettings().horizontalBar)settings.copy(height=y)else if(previewLandscape)settings.copy(landscapeY=y)else settings.copy(portraitY=y)
+    private fun changeBarStyle(landscape:Boolean,style:Int){
+        val old=settings.forDisplay(landscape)
+        var next=if(landscape)settings.copy(horizontalBar=style!=0,portraitLandscape=style==2)else settings.copy(portraitBarStyle=style)
+        // Preserve the chosen side and normalized height when switching axes.
+        // Two horizontal styles share their stored position; do not reset it.
+        if(old.horizontalBar!=(style!=0)){
+            if(style!=0){
+                val x=if(old.right)1f else 0f
+                next=if(landscape)next.copy(landscapeX=x,landscapeY=old.height)
+                    else next.copy(portraitX=x,portraitY=old.height)
+            }else{
+                next=next.copy(right=old.landscapePositionX>=.5f,height=old.landscapeY)
+            }
+        }
+        previewLandscape=landscape
+        if(next!=settings)update(next)else render(false)
+    }
     private lateinit var motion: GlassChoice
     private lateinit var height: SeekBar
     private lateinit var cyan: Switch
@@ -147,6 +164,7 @@ class MainActivity : Activity() {
         val previewConfig=previewSettings()
         val special=previewConfig.horizontalBar
         previewOrientation.select(if(previewLandscape)1 else 0,animate)
+        // The active row always provides physical left/right positioning.
         side.visibility=if(special)View.GONE else View.VISIBLE
         landscapeSide.visibility=if(special)View.VISIBLE else View.GONE
         landscapeX.visibility=if(special)View.VISIBLE else View.GONE
@@ -453,7 +471,7 @@ class MainActivity : Activity() {
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
         header.addView(DepthEmblem(this,0),LinearLayout.LayoutParams(-1,dp(108)))
         header.addView(text("Make it yours",29f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.035f})
-        header.addView(text("${tr("Public Beta")} 0.9.30  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("${tr("Public Beta")} 0.9.31  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -543,7 +561,7 @@ class MainActivity : Activity() {
         position.addView(preview,LinearLayout.LayoutParams(-1,dp(238)))
         val demo=action("Play animation"){preview.playDemo()}
         position.addView(demo,LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)})
-        side=GlassChoice(this,listOf("Left","Right")){update(settings.copy(right=it==1))}
+        side=GlassChoice(this,listOf("Left","Right")){if(!updating)update(settings.copy(right=it==1))}
         position.addView(side,LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(12)})
         landscapeSide=GlassChoice(this,listOf("Left","Center","Right")){if(!updating)update(horizontalPosition(it/2f))}
         position.addView(landscapeSide,LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(12)})
@@ -570,18 +588,10 @@ class MainActivity : Activity() {
         position.addView(height,LinearLayout.LayoutParams(-1,dp(40)))
         val behavior=section("Volume behavior")
         behavior.addView(text("Portrait volume style",13f,0xffc7d1df.toInt()))
-        portraitStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating){
-            previewLandscape=false
-            val next=settings.copy(portraitBarStyle=it)
-            if(next!=settings)update(next) else render(false)
-        }}
+        portraitStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating)changeBarStyle(false,it)}
         behavior.addView(portraitStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8);bottomMargin=dp(12)})
         behavior.addView(text("Landscape volume style",13f,0xffc7d1df.toInt()))
-        barStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating){
-            previewLandscape=true
-            val next=settings.copy(horizontalBar=it!=0,portraitLandscape=it==2)
-            if(next!=settings)update(next) else render(false)
-        }}
+        barStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating)changeBarStyle(true,it)}
         behavior.addView(barStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         behavior.addView(text("Portrait and landscape styles and positions are independent. Select either preview to adjust its position.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(8)})
         startup=GlassChoice(this,listOf("Thin first","Full first")){update(settings.copy(thinFirst=it==0))}
@@ -706,7 +716,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("0.9.30 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("0.9.31 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(action("Public Beta information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.reviewBeta()},LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
