@@ -4,6 +4,8 @@ import android.app.LocaleManager
 import android.os.LocaleList
 internal object UiText {
     private val words=mapOf(
+        "Exact iOS Bar" to ("Точная панель iOS" to "شريط iOS الدقيق"),
+        "Reference profile replaces capsule size, motion, fill and optics while enabled. Saved custom settings are kept. Turn off to restore them." to ("Профиль меняет размер, движение, заполнение и оптику капсулы. Ваши настройки сохраняются и восстанавливаются при отключении." to "يغيّر الملف المرجعي الحجم والحركة والتعبئة والبصريات. تبقى إعداداتك محفوظة وتعود عند إيقافه."),
         "Animation studio" to ("Студия анимации" to "استوديو الحركة"),
         "Advanced spring and motion controls" to ("Настройки пружин и движения" to "إعدادات الحركة المتقدمة"),
         "Preview uses the real capsule renderer. No device volume is changed." to ("Предпросмотр использует настоящую капсулу. Громкость устройства не меняется." to "تستخدم المعاينة عارض الكبسولة الحقيقي دون تغيير صوت الجهاز."),

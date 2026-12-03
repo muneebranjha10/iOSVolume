@@ -75,6 +75,8 @@ class MainActivity : Activity() {
     private var sandboxBlurRadius=-1
     private var sandboxConfig:VolumeSettings?=null
     private lateinit var compactSizeSwitch:Switch
+    private lateinit var exactIosSwitch:Switch
+    private lateinit var exactMaterialChoice:GlassChoice
     private lateinit var bodyRefractionSwitch:Switch
     private lateinit var fluidMotionSwitch:Switch
     private lateinit var holdExpandSwitch:Switch
@@ -129,7 +131,7 @@ class MainActivity : Activity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
         atmosphere.setMaterial(theme.toFloat(),blurSupported)
         glassViews.forEach{it.invalidate()}
-        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration).forEach{it.material=theme.toFloat()}
+        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=theme.toFloat()}
     }
     private fun animateTheme(target:Float){
         themeAnimator?.cancel()
@@ -187,6 +189,11 @@ class MainActivity : Activity() {
         val motionNames=listOf("Opening speed","Closing speed","Expansion speed","Shrinking speed","Volume fill speed","Spring damping","Stretch return speed","Stretch strength","Liquid wave intensity","Button press strength")
         for(i in motionSliders.indices){motionSliders[i].progress=motionValues[i]-motionMin[i];motionSliders[i].isEnabled=settings.customMotion;motionLabels[i].alpha=if(settings.customMotion)1f else .5f;motionLabels[i].text="${tr(motionNames[i])} · ${motionValues[i]}%"}
         refreshMotionSandbox()
+        exactIosSwitch.isChecked=settings.exactIosBar
+        exactMaterialChoice.select(settings.exactMaterial,animate)
+        exactMaterialChoice.isEnabled=settings.exactIosBar
+        exactMaterialChoice.alpha=if(settings.exactIosBar)1f else .5f
+        for(i in 0 until exactMaterialChoice.childCount)exactMaterialChoice.getChildAt(i).isEnabled=settings.exactIosBar
         compactSizeSwitch.isChecked=settings.compactSize
         bodyRefractionSwitch.isChecked=settings.bodyRefraction
         fluidMotionSwitch.isChecked=settings.fluidMotion
@@ -214,7 +221,7 @@ class MainActivity : Activity() {
         chooseApps.isEnabled=settings.appVolume
         chooseApps.alpha=if(settings.appVolume)1f else .45f
         chooseApps.text="${tr("Choose apps")} · ${settings.appPackages.size}"
-        preview.applySettings(previewConfig.copy(thinFirst=settings.thinFirst && !settings.keepFull),animate,previewLandscape)
+        preview.applySettings(previewConfig.copy(thinFirst=previewConfig.thinFirst && !previewConfig.keepFull),animate,previewLandscape)
         opticsPreview.applySettings(previewConfig.copy(thinFirst=false),animate,previewLandscape)
         updating=false
     }
@@ -222,10 +229,10 @@ class MainActivity : Activity() {
         if(!::motionSandbox.isInitialized)return
         val cfg=previewSettings()
         if(cfg==sandboxConfig)return
-        val geometryChanged=sandboxConfig?.horizontalBar!=cfg.horizontalBar || sandboxConfig?.portraitLandscape!=cfg.portraitLandscape
+        val geometryChanged=sandboxConfig?.horizontalBar!=cfg.horizontalBar || sandboxConfig?.portraitLandscape!=cfg.portraitLandscape || sandboxConfig?.exactIosBar!=cfg.exactIosBar
         sandboxConfig=cfg
-        val sw=if(cfg.horizontalBar)if(cfg.portraitLandscape)230 else 204 else 100
-        val sh=if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
+        val sw=if(cfg.exactIosBar)if(cfg.horizontalBar)264 else 112 else if(cfg.horizontalBar)if(cfg.portraitLandscape)230 else 204 else 100
+        val sh=if(cfg.exactIosBar)if(cfg.horizontalBar)112 else 264 else if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
         if(geometryChanged)motionSandbox.layoutParams=FrameLayout.LayoutParams(dp(sw),dp(sh),Gravity.CENTER)
         motionSandbox.setStyle(cfg)
         if(currentPage==6)bindSandboxBackdrop()
@@ -256,7 +263,7 @@ class MainActivity : Activity() {
     }
     private fun resumeSandbox(){
         if(currentPage!=6 || !::motionSandbox.isInitialized)return
-        motionSandbox.open(settings.thinFirst && !settings.keepFull)
+        motionSandbox.open(previewSettings().thinFirst && !previewSettings().keepFull)
         motionSandbox.syncActualVolume(sandboxLevel)
         motionSandboxFrame.post{if(currentPage==6 && !isDestroyed)bindSandboxBackdrop()}
     }
@@ -445,7 +452,7 @@ class MainActivity : Activity() {
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
         header.addView(DepthEmblem(this,0),LinearLayout.LayoutParams(-1,dp(108)))
         header.addView(text("Make it yours",29f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.035f})
-        header.addView(text("${tr("Public Beta")} 0.9.29  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("${tr("Public Beta")} 0.9.30  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -598,6 +605,13 @@ class MainActivity : Activity() {
         behavior.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
         val callHint=text("Adds a separate Media slider to the expanded mixer when call volume is active.",12f,0xffaab7ca.toInt())
         behavior.addView(callHint)
+        val exact=section("Exact iOS Bar")
+        exactIosSwitch=Switch(this).apply{text=tr("Exact iOS Bar");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(exactIosBar=checked))}}
+        exact.addView(exactIosSwitch,LinearLayout.LayoutParams(-1,dp(52)))
+        exactMaterialChoice=GlassChoice(this,listOf("Liquid Glass","Blur")){if(!updating)update(settings.copy(exactMaterial=it))}
+        exact.addView(exactMaterialChoice,LinearLayout.LayoutParams(-1,dp(46)))
+        exact.addView(text("Reference profile replaces capsule size, motion, fill and optics while enabled. Saved custom settings are kept. Turn off to restore them.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        exact.addView(action("Animation studio"){showPage(6,true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         val ios=section("Optional iOS refinements")
         compactSizeSwitch=Switch(this).apply{text=tr("Compact panel dimensions");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(compactSize=checked))}}
         ios.addView(compactSizeSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});compactSizeSwitch.minHeight=dp(52)
@@ -633,7 +647,7 @@ class MainActivity : Activity() {
         motionSandbox.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(currentPage==6)bindSandboxBackdrop()}
         motionSandboxFrame.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(currentPage==6)bindSandboxBackdrop()}
         motionSandboxFrame.addView(motionSandbox,FrameLayout.LayoutParams(dp(100),dp(230),Gravity.CENTER))
-        studio.addView(motionSandboxFrame,LinearLayout.LayoutParams(-1,dp(240)).apply{topMargin=dp(10)})
+        studio.addView(motionSandboxFrame,LinearLayout.LayoutParams(-1,dp(274)).apply{topMargin=dp(10)})
         studio.addView(action("Switch preview orientation"){previewLandscape=!previewLandscape;render(false);motionSandbox.open(false)},LinearLayout.LayoutParams(-1,dp(44)))
         fun sandboxRow(first:String,second:String,one:()->Unit,two:()->Unit){
             val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
@@ -691,7 +705,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("0.9.29 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("0.9.30 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(action("Public Beta information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.reviewBeta()},LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -700,7 +714,7 @@ class MainActivity : Activity() {
         body.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(20)})
         pageGroups[1]=mutableListOf(appearance,volumeAppearance,presets,optics)
         pageGroups[2]=mutableListOf(colors,lighting)
-        pageGroups[3]=mutableListOf(position,behavior,ios,animations)
+        pageGroups[3]=mutableListOf(position,behavior,exact,ios,animations)
         pageGroups[4]=mutableListOf(visibility,apps)
         pageGroups[5]=mutableListOf(about)
         pageGroups[6]=mutableListOf(studio,advanced,motionPresets)
@@ -709,7 +723,7 @@ class MainActivity : Activity() {
         behavior.removeView(mediaDuringCalls);visibility.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
         behavior.removeView(callHint);visibility.addView(callHint,LinearLayout.LayoutParams(-1,-2))
         onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0)showPage(0,true)else finish()}
-        for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration)){
+        for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
             choice.source={atmosphere.sourceFor(choice)};glassViews.add(choice)
         }
         val visibleGlass=Rect()
@@ -988,7 +1002,14 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             slotTop+ClassicLandscapeGeometry.edgeCenter(slotH,barH,expansion,vertical,unit)-barH/2f
         }else phone.top+h*.065f+(h*.83f-barH)*vertical
         capsule.set(x,top,x+barW,top+barH)
-        if(settings.horizontalBar && settings.portraitLandscape){
+        if(settings.exactIosBar){
+            val sw=(if(settings.horizontalBar)ExactIosGeometry.SLOT_LONG else ExactIosGeometry.SLOT_SHORT)*unit
+            val sh=(if(settings.horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG)*unit
+            val sx=if(settings.horizontalBar)phone.left+(w-sw)*side else if(settings.right)phone.right-sw else phone.left
+            val sy=phone.top+(h-sh)*vertical
+            ExactIosGeometry.shape(capsule,unit,sw,sh,settings.horizontalBar,settings.right,vertical,expansion,0f,demoReveal,stretch)
+            capsule.offset(sx,sy)
+        }else if(settings.horizontalBar && settings.portraitLandscape){
             val slotW=230f*unit;val slotH=100f*unit
             val sx=phone.left+(w-slotW)*side;val sy=phone.top+(h-slotH)*vertical
             ClassicLandscapeGeometry.shape(capsule,unit,slotH,level,expansion,demoReveal,stretch,0f,vertical,settings.compactSize)
@@ -999,7 +1020,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             val phoneClip=c.save();clip.reset();clip.addRoundRect(phone,radius,radius,Path.Direction.CW);c.clipPath(clip)
             val rad=capsule.height()/2f
             edgeGlow.halo(c,capsule,rad,true,demoReveal,expansion,level,abs(stretch).coerceIn(0f,1f))
-            val optical=settings.sliderTheme==2 && materialLens.draw(c,p,capsule,rad,wallpaper,255,0x301c2331,volumeOptics=true,heavy=settings.glassStrength==1,softSource=blurredWallpaper,hud=true)
+            val optical=settings.sliderTheme==2 && materialLens.draw(c,p,capsule,rad,wallpaper,255,if(settings.exactIosBar)0x71000000 else 0x301c2331,volumeOptics=true,heavy=settings.glassStrength==1,softSource=blurredWallpaper,hud=true)
             if(!optical)GlassMaterial.hudSurface(c,p,capsule,rad,if(settings.sliderTheme!=2 || settings.liquidBlur || settings.safeGlass)blurredWallpaper else wallpaper,settings,255)
             clip.reset();clip.addRoundRect(capsule,rad,rad,Path.Direction.CW)
             val save=c.save();c.clipPath(clip);p.color=GlassMaterial.hudFill(settings,255,optical);c.drawPath(liquid.makeHorizontal(capsule,level,settings.motion),p);if(expansion>.35f)liquid.horizontalParticles(c,capsule,level,settings.motion,expansion)
@@ -1010,17 +1031,18 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             edgeGlow.rim(c,capsule,rad,true,demoReveal,expansion,level,abs(stretch).coerceIn(0f,1f))
             c.restoreToCount(phoneClip);return
         }
-        edgeGlow.halo(c,capsule,barW/2,false,1f,expansion,level,abs(stretch).coerceIn(0f,1f))
-        val optical=settings.sliderTheme==2 && materialLens.draw(c,p,capsule,barW/2,wallpaper,255,0x301c2331,volumeOptics=true,heavy=settings.glassStrength==1,softSource=blurredWallpaper,hud=true)
-        if(!optical)GlassMaterial.hudSurface(c,p,capsule,barW/2,if(settings.sliderTheme!=2 || settings.liquidBlur || settings.safeGlass)blurredWallpaper else wallpaper,settings,255)
-        clip.reset();clip.addRoundRect(capsule,barW/2,barW/2,Path.Direction.CW)
+        val verticalRadius=capsule.width()*.5f
+        edgeGlow.halo(c,capsule,verticalRadius,false,1f,expansion,level,abs(stretch).coerceIn(0f,1f))
+        val optical=settings.sliderTheme==2 && materialLens.draw(c,p,capsule,verticalRadius,wallpaper,255,if(settings.exactIosBar)0x71000000 else 0x301c2331,volumeOptics=true,heavy=settings.glassStrength==1,softSource=blurredWallpaper,hud=true)
+        if(!optical)GlassMaterial.hudSurface(c,p,capsule,verticalRadius,if(settings.sliderTheme!=2 || settings.liquidBlur || settings.safeGlass)blurredWallpaper else wallpaper,settings,255)
+        clip.reset();clip.addRoundRect(capsule,verticalRadius,barW/2,Path.Direction.CW)
         val save=c.save();c.clipPath(clip);p.color=GlassMaterial.hudFill(settings,255,optical);c.drawPath(liquid.make(capsule,level,settings.motion),p)
         liquid.particles(c,capsule,level,settings.motion,1f);c.restoreToCount(save)
-        GlassMaterial.hudEdge(c,p,capsule,barW/2,255,resources.displayMetrics.density,settings,expansion)
-        edgeGlow.rim(c,capsule,barW/2,false,1f,expansion,level,abs(stretch).coerceIn(0f,1f))
+        GlassMaterial.hudEdge(c,p,capsule,verticalRadius,255,resources.displayMetrics.density,settings,expansion)
+        edgeGlow.rim(c,capsule,verticalRadius,false,1f,expansion,level,abs(stretch).coerceIn(0f,1f))
         if(expansion>.35f){
             val color=VolumePalette.filledIcon(settings,255)
-            speaker.draw(c,capsule.centerX(),capsule.bottom-barH*.19f,barW/(if(settings.horizontalBar)40f else 58f)*(if(settings.horizontalBar).68f else .90f),level,color)
+            speaker.draw(c,capsule.centerX(),capsule.bottom-capsule.height()*(if(settings.exactIosBar).16f else .19f),if(settings.exactIosBar)capsule.width()*.0155f else barW/58f*.90f,level,color)
         }
     }
     override fun onTouchEvent(e:MotionEvent):Boolean{
@@ -1032,8 +1054,8 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
                 if(h>0){
                     if(settings.horizontalBar){
                         val unit=previewUnit()
-                        val bw=(if(settings.portraitLandscape)230f else 204f)*unit
-                        val bh=(if(settings.portraitLandscape)100f else 80f)*unit
+                        val bw=(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f)*unit
+                        val bh=(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f)*unit
                         val margin=0f
                         val x=((e.x-phone.left-margin-bw/2f)/(phone.width()-2*margin-bw).coerceAtLeast(1f)).coerceIn(0f,1f)
                         val y=((e.y-phone.top-bh/2f)/(h-bh).coerceAtLeast(1f)).coerceIn(0f,1f)

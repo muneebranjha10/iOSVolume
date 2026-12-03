@@ -31,6 +31,12 @@ internal object GlassMaterial {
         c.drawRoundRect(r,rad,rad,p);p.style=Paint.Style.FILL
     }
     fun hudEdge(c:Canvas,p:Paint,r:RectF,rad:Float,opacity:Int,density:Float,settings:VolumeSettings,expansion:Float){
+        if(settings.exactIosBar){
+            if(opacity<=0 || r.isEmpty)return
+            p.shader=null;p.style=Paint.Style.STROKE;p.strokeWidth=.55f*density
+            p.color=Color.argb((opacity.coerceIn(0,255)*.42f).toInt(),0,0,0)
+            c.drawRoundRect(r,rad,rad,p);p.style=Paint.Style.FILL;return
+        }
         if(!settings.darkRim){edge(c,p,r,rad,settings.sliderTheme,(opacity*expansion).toInt(),density);return}
         if(opacity<=0 || r.isEmpty)return
         p.shader=null;p.style=Paint.Style.STROKE;p.strokeWidth=.60f*density
@@ -38,6 +44,16 @@ internal object GlassMaterial {
         c.drawRoundRect(r,rad,rad,p);p.style=Paint.Style.FILL
     }
     fun hudSurface(c:Canvas,p:Paint,r:RectF,rad:Float,source:Shader?,settings:VolumeSettings,opacity:Int){
+        if(settings.exactIosBar){
+            val a=opacity.coerceIn(0,255)
+            p.style=Paint.Style.FILL;p.shader=null
+            if(source!=null){
+                p.color=Color.WHITE;p.shader=source;p.alpha=a
+                c.drawRoundRect(r,rad,rad,p);p.shader=null
+                p.color=Color.argb((a*.46f).toInt(),0,0,0)
+            }else p.color=Color.argb((a*.68f).toInt(),23,23,23)
+            c.drawRoundRect(r,rad,rad,p);return
+        }
         surface(c,p,r,rad,source,settings.sliderTheme,opacity,1f)
         if(settings.sliderTheme==2){
             p.shader=null;p.style=Paint.Style.FILL
@@ -47,7 +63,7 @@ internal object GlassMaterial {
         }
     }
     fun hudFill(settings:VolumeSettings,opacity:Int,optical:Boolean):Int=
-        VolumePalette.alpha(settings.fillColor,(opacity.coerceIn(0,255)*(if(optical && settings.bodyRefraction).97f else 1f)).toInt())
+        VolumePalette.alpha(settings.fillColor,(opacity.coerceIn(0,255)*(if(optical && settings.bodyRefraction && !settings.exactIosBar).97f else 1f)).toInt())
     fun track(c:Canvas,p:Paint,r:RectF,rad:Float,theme:Int,opacity:Int,density:Float){
         p.shader=null;p.style=Paint.Style.FILL
         p.color=Color.argb((opacity.coerceIn(0,255)*(if(theme==0).18f else if(theme==2).12f else .09f)).toInt(),245,248,255)

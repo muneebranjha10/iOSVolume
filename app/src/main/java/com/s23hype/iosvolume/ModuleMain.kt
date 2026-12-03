@@ -547,7 +547,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 // Retain the raw selection independently of resolved portrait geometry.
                 sessionPreferences=next
                 // Geometry style is fixed for one transient HUD; the next key uses the new style.
-                val resolved=landscapeSettings(sessionPreferences)
+                val resolved=landscapeSettings(if(installed)sessionPreferences.copy(exactIosBar=settings.exactIosBar)else sessionPreferences)
                 val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
                 val moved = applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
@@ -1232,7 +1232,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         // Keyguard continues using its native OEM window without attribute changes.
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
         if(settings.horizontalBar){
-            val sw=px(if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
+            val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
             val x=settings.landscapePositionX;val y=settings.landscapeY
             val slotLeft=bounds.left+((bounds.width()-sw)*x).toInt()
@@ -1244,16 +1244,18 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val top=if(small)slotTop else (slotTop+(sh-mh)/2).coerceIn(bounds.top,bounds.bottom-mh)
             return Rect(left,top,left+w,top+h)
         }
-        val minY = px(36f).coerceAtMost((bounds.height()-px(230f)).coerceAtLeast(0))
-        val maxY = (bounds.height()-px(230f)-px(24f)).coerceAtLeast(minY)
+        val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else 100f).coerceAtMost(bounds.width())
+        val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else 230f).coerceAtMost(bounds.height())
+        val minY = px(36f).coerceAtMost((bounds.height()-sh).coerceAtLeast(0))
+        val maxY = (bounds.height()-sh-px(24f)).coerceAtLeast(minY)
         val top = bounds.top + (minY+(maxY-minY)*settings.height).toInt()
-        val left = if (settings.right) bounds.right-px(100f) else bounds.left
-        if(forceCapsule || (!stableSurface && (mixer==null || restoringCapsule))) return Rect(left, top, left+px(100f), top+px(230f))
+        val left = if (settings.right) bounds.right-sw else bounds.left
+        if(forceCapsule || (!stableSurface && (mixer==null || restoringCapsule))) return Rect(left, top, left+sw, top+sh)
         val landscape=bounds.width()>bounds.height()
         val mw=if(landscape)px(340f).coerceAtMost(bounds.width())else (bounds.width()*.76f).toInt().coerceAtLeast(px(245f)).coerceAtMost(bounds.width())
-        val mh=if(landscape)(bounds.height()-px(12f)).coerceIn(px(230f).coerceAtMost(bounds.height()),px(350f).coerceAtMost(bounds.height()))else (bounds.height()*.38f).toInt().coerceIn(px(280f).coerceAtMost(bounds.height()),px(350f).coerceAtMost(bounds.height()))
+        val mh=if(landscape)(bounds.height()-px(12f)).coerceIn(sh.coerceAtMost(bounds.height()),px(350f).coerceAtMost(bounds.height()))else (bounds.height()*.38f).toInt().coerceIn(px(280f).coerceAtMost(bounds.height()),px(350f).coerceAtMost(bounds.height()))
         val mx=if(settings.right) bounds.right-mw else bounds.left
-        val my=(top-px(24f)).coerceIn(maxOf(bounds.top,top+px(230f)-mh),minOf(top,(bounds.bottom-mh).coerceAtLeast(bounds.top)))
+        val my=(top-px(24f)).coerceIn(maxOf(bounds.top,top+sh-mh),minOf(top,(bounds.bottom-mh).coerceAtLeast(bounds.top)))
         return Rect(mx,my,mx+mw,my+mh)
     }
     private fun capture() {
@@ -1305,11 +1307,12 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val display = root.display?.displayId ?: 0
             pending = true; val id = ++serial
             val sharp=optical && !appearance.batteryGlass && !appearance.safeGlass && !(appearance.liquidBlur && blurDp>0)
-            val wanted=if(sharp)1f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
+            val exactBlur=appearance.exactIosBar && !forMixer && !optical
+            val wanted=if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
             // Bounded ROI budget: avoid low-resolution capture for the small
             // HUD, without allocating unrestricted full-display buffers.
             val pixelLimit=if(sharp){if(forMixer)720_000.0 else 600_000.0}
-                else if(optical){if(forMixer)360_000.0 else 125_000.0}else 160_000.0
+                else if(optical){if(forMixer)360_000.0 else 125_000.0}else if(exactBlur)420_000.0 else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()
             timeoutSerial=id;main.removeCallbacks(captureTimeout)
@@ -1339,7 +1342,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                     val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(needsBlur && bitmap!=null)runCatching{
                         // Keep the smaller blur texture at native size; the GPU maps
                         // it independently. Avoid allocating a second full-sized bitmap.
-                        val ratio=(.26f/scale).coerceAtMost(1f)
+                        val ratio=((if(exactBlur).52f else .26f)/scale).coerceAtMost(1f)
                         val small=if(ratio<.99f)android.graphics.Bitmap.createScaledBitmap(bitmap,(bitmap.width*ratio).toInt().coerceAtLeast(2),(bitmap.height*ratio).toInt().coerceAtLeast(2),true)else bitmap
                         try{mixerBlur.apply(small,px(blurDp.toFloat())*scale*ratio)}finally{if(small!==bitmap)small.recycle()}
                     }.onFailure{Log.w("iOSVolume","Mixer blur unavailable",it)}.getOrNull() else null

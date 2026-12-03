@@ -1,4 +1,4 @@
-# iOSVolume — 0.9.29 Public Beta
+# iOSVolume — 0.9.30 Public Beta
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -65,3 +65,5 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 0.9.28: stability fixes for Animation Studio touch and lifecycle, synthetic local glass preview, closed HUD input, custom exit settling, native lock-window fallback cleanup, mixer coordinate transforms, per-app row write validation and icon reuse, and zero-refraction/zero-fill paths. All 61 preferences retained. Real-device testing required.
 
 0.9.29: sharp Liquid Glass uses native-resolution ROI captures where the pixel budget permits, prioritizing texture detail over backdrop update cadence. Explicit blur and battery modes retain their existing behavior; clear HUD never substitutes a blurred texture and disables chromatic multi-sampling. Higher resolution synthetic preview. No lock-screen sampling changes. Device performance and visuals need testing.
+
+0.9.30: optional Exact iOS Bar reference profile with separate Liquid Glass/Blur material, reference-proportioned normal/rail/held geometry, distinct hold spring, flat warm-white fill, grey glyph, floating title and dark glass. Raw customization stays saved. Measurements are estimated from cropped 480x720 reference; absolute dimensions, blur and timing are not verified against the original device. Horizontal geometry is adapted from portrait. Lock-screen capture remains off. Device comparison required.

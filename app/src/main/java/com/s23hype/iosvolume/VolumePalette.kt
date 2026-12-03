@@ -11,6 +11,7 @@ internal object VolumePalette{
         return if(chosen==0)fallback else alpha(chosen,Color.alpha(fallback))
     }
     fun filledIcon(settings:VolumeSettings,a:Int):Int{
+        if(settings.exactIosBar)return alpha(0xff858581.toInt(),a)
         val color=settings.fillColor
         val lum=.2126f*Color.red(color)+.7152f*Color.green(color)+.0722f*Color.blue(color)
         return icon(settings,alpha(if(lum>145f)0xff48484d.toInt()else Color.WHITE,a))

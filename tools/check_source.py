@@ -115,3 +115,14 @@ assert 'if(!clearOptics())' in module
 assert 'val sharp=if(clear)rawShader else rawShader ?: backgroundShader' in capsule
 assert '&& hud<0.5' in optics
 print('PASS: sharp capture budget and clear HUD optical source guards present')
+
+# Reference profile is optional, transient, and has three independent sizes.
+assert 'val exactIosBar:Boolean=false' in fields and 'val exactMaterial:Int=0' in fields
+assert 'if(!resolved.exactIosBar)return resolved' in s
+assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar)' in module
+assert 'ExactIosGeometry.shape' in capsule and 'exactHeldVelocity' in capsule
+assert 'settings.copy(exactIosBar=checked)' in activity
+exact = (src / 'ExactIosGeometry.kt').read_text()
+assert 'NORMAL_LENGTH=179f' in exact and 'THIN_LENGTH=174f' in exact and 'HELD_LENGTH=209f' in exact
+assert 'val exactBlur=appearance.exactIosBar' in module
+print('PASS: optional reference profile and geometry guards present')
