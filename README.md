@@ -1,4 +1,4 @@
-# iOSVolume — 0.9.31 Public Beta
+# iOSVolume — 1.0.0
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -9,10 +9,10 @@ Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype
 - Optional Ice or Aurora edge glow with adjustable intensity, synchronized with the capsule-to-rail spring.
 - Liquid Glass, Live Blur and Frosted materials, adjustable refraction (0–200%), blur radius (0–40 dp), and optional blur behind Liquid Glass.
 - System volume and supported Samsung per-app volume controls.
-- Modern categorized settings, animated liquid-glass sliders, animated navigation, HSV/HEX color editor, and first-launch public beta confirmation, privacy information and optional Telegram invitation.
+- Modern categorized settings, animated liquid-glass sliders, animated navigation, HSV/HEX color editor, and privacy information and optional Telegram invitation.
 
 ## Installation and compatibility
-Requires Android 15+ and a compatible LSPosed/libxposed environment. Enable only System UI scope and restart once. Device and firmware support varies; use the stock panel fallback where necessary. Disable the module and restart if unstable. This is a public beta, not a guarantee of compatibility or 120 FPS on every device.
+Requires Android 15+ and a compatible LSPosed/libxposed environment. Enable only System UI scope and restart once. Device and firmware support varies; use the stock panel fallback where necessary. Disable the module and restart if unstable. Compatibility and 120 FPS are not guaranteed on every device.
 
 Live screen samples are used in memory for glass effects; the module does not save or transmit frames. Report issues with device model, One UI version and relevant logs or a screen recording without private content.
 
@@ -69,3 +69,5 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 0.9.30: optional Exact iOS Bar reference profile with separate Liquid Glass/Blur material, reference-proportioned normal/rail/held geometry, distinct hold spring, flat warm-white fill, grey glyph, floating title and dark glass. Raw customization stays saved. Measurements are estimated from cropped 480x720 reference; absolute dimensions, blur and timing are not verified against the original device. Horizontal geometry is adapted from portrait. Lock-screen capture remains off. Device comparison required.
 
 0.9.31: style switching carries the current normalized height and side between vertical and horizontal bars, rather than resetting to the top. 23 language choices including Brazilian Portuguese; 60 translated core UI labels in each of 20 new languages, existing Russian/Arabic dictionaries preserved. Untranslated text falls back to English. Position precision and translations require device/native-speaker review.
+
+1.0.0: compact Exact iOS Bar (46 × 143 dp normal, 8 × 139 dp rail, 58 × 167 dp held); same reference proportions with smaller touch slots. Clean static dark settings UI, no beta gate, localized feature guidance in all 23 supported languages, privacy disclosure retained. Reduced capture ROI for full-body glass, no unnecessary preview blur, stale unpublished frame cleanup. Version is release-branded, not a claim of device-level bug-free validation. Build remains signed debug APK as before.

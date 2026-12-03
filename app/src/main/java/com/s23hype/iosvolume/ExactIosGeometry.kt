@@ -8,19 +8,19 @@ import kotlin.math.min
 /**
  * Reference: cropped 480x720 recording, measured visible dimensions
  * normal 140x432, rail 24x421, held 175x505 px (approximate).
- * Use 58 dp as the normal width anchor; the crop does not establish the
+ * Use 46 dp as the compact normal width anchor; the crop does not establish the
  * source device density or absolute display position. Horizontal is a
  * rotated adaptation, not a measured landscape reference.
  */
 internal object ExactIosGeometry {
-    const val SLOT_SHORT=112f
-    const val SLOT_LONG=264f
-    const val NORMAL_WIDTH=58f
-    const val NORMAL_LENGTH=179f
-    const val THIN_WIDTH=10f
-    const val THIN_LENGTH=174f
-    const val HELD_WIDTH=72.5f
-    const val HELD_LENGTH=209f
+    const val SLOT_SHORT=96f
+    const val SLOT_LONG=220f
+    const val NORMAL_WIDTH=46f
+    const val NORMAL_LENGTH=143f
+    const val THIN_WIDTH=8f
+    const val THIN_LENGTH=139f
+    const val HELD_WIDTH=58f
+    const val HELD_LENGTH=167f
     private fun mix(a:Float,b:Float,t:Float)=a+(b-a)*t
     fun shape(out:RectF,d:Float,slotW:Float,slotH:Float,horizontal:Boolean,right:Boolean,
               vertical:Float,expansion:Float,held:Float,visible:Float,stretch:Float){
@@ -30,8 +30,8 @@ internal object ExactIosGeometry {
         val elastic=stretch.coerceIn(-1f,1f)
         val unit=min(d,min(slotW/(if(horizontal)SLOT_LONG else SLOT_SHORT),slotH/(if(horizontal)SLOT_SHORT else SLOT_LONG))).coerceAtLeast(.001f)
         val thickness=(mix(THIN_WIDTH,NORMAL_WIDTH,e)+(HELD_WIDTH-NORMAL_WIDTH)*h-abs(elastic)*mix(2.3f,1.2f,e))*unit*mix(.84f,1f,v)
-        val length=(mix(THIN_LENGTH,NORMAL_LENGTH,e)+(HELD_LENGTH-NORMAL_LENGTH)*h+abs(elastic)*mix(12f,8f,e))*unit*mix(.78f,1f,v)
-        val shortCenter=mix(11.4f,40.8f,e)+12.2f*h
+        val length=(mix(THIN_LENGTH,NORMAL_LENGTH,e)+(HELD_LENGTH-NORMAL_LENGTH)*h+abs(elastic)*mix(9.6f,6.4f,e))*unit*mix(.78f,1f,v)
+        val shortCenter=mix(8.8f,32.6f,e)+9.8f*h
         val along=(if(horizontal)slotW else slotH)*.5f + elastic*4f*unit
         if(horizontal){
             val near=(thickness*.5f+mix(.75f,8f,e)*unit).coerceAtMost(slotH*.5f)

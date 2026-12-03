@@ -22,7 +22,6 @@ import kotlin.math.*
 internal class WelcomeFlow(private val activity:Activity){
     companion object{
         private const val CHANNEL="https://t.me/s23_hype"
-        private const val BETA_NOTICE_VERSION=1
         fun openChannel(activity:Activity){
             runCatching{activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(CHANNEL)))}
                 .onFailure{Toast.makeText(activity,CHANNEL,Toast.LENGTH_LONG).show()}
@@ -35,45 +34,12 @@ internal class WelcomeFlow(private val activity:Activity){
     fun show(review:Boolean){
         if(activity.isFinishing || activity.isDestroyed)return
         if(review)privacy(true)
-        else if(prefs.getInt("public_beta_notice",0)<BETA_NOTICE_VERSION)beta(false)
         else continueOnboarding()
     }
     private fun continueOnboarding(){
         if(prefs.getInt("privacy_version",0)<1)privacy(false)
         else if(!prefs.getBoolean("invite_seen",false))invite()
         else dismiss()
-    }
-    fun reviewBeta(){beta(true)}
-    private fun beta(review:Boolean){
-        page(0,"Public Beta","iOSVolume · 0.9.31\n${UiText.tr(activity,"Made by s23_hype")}",!review){box->
-            val tag=label("EARLY ACCESS",11f,0xffb8eaff.toInt(),true).apply{
-                letterSpacing=.12f
-                background=GradientDrawable().apply{cornerRadius=dp(14).toFloat();setColor(0x222db6de);setStroke(dp(1),0x5588dfff)}
-                setPadding(dp(14),dp(7),dp(14),dp(7))
-            }
-            box.addView(tag,LinearLayout.LayoutParams(-2,-2).apply{gravity=Gravity.CENTER_HORIZONTAL;bottomMargin=dp(14)})
-            box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
-            val info=label("This is an experimental SystemUI module. Some animations, glass effects and volume controls may behave differently across Samsung devices and One UI versions.\n\nEnable only System UI in LSPosed and restart once. If the module causes instability, disable it and restart your device.\n\nReport issues with your device model, One UI version and a screen recording (avoid sharing private content).",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(3).toFloat(),1f)}
-            box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
-            if(review){
-                box.addView(button("Close",true){dismiss()},LinearLayout.LayoutParams(-1,dp(51)))
-            }else{
-                val consent=CheckBox(activity).apply{
-                    text=UiText.tr(activity,"I understand this is a public beta.");textSize=13f;setTextColor(Color.WHITE)
-                    buttonTintList=ColorStateList.valueOf(0xff91d8eb.toInt())
-                }
-                box.addView(consent,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
-                val enter=button("Confirm & continue",true){
-                    if(consent.isChecked){
-                        prefs.edit().putInt("public_beta_notice",BETA_NOTICE_VERSION).apply()
-                        continueOnboarding()
-                    }
-                }.apply{isEnabled=false;alpha=.45f}
-                consent.setOnCheckedChangeListener{_,checked->enter.isEnabled=checked;enter.alpha=if(checked)1f else .45f}
-                box.addView(enter,LinearLayout.LayoutParams(-1,dp(51)))
-                box.addView(button("Exit",false){dismiss();activity.finish()},LinearLayout.LayoutParams(-1,dp(45)).apply{topMargin=dp(8)})
-            }
-        }
     }
     private fun label(t:String,size:Float,color:Int=Color.WHITE,medium:Boolean=false)=TextView(activity).apply{
         text=UiText.tr(activity,t);textSize=size;setTextColor(color);gravity=Gravity.CENTER
@@ -115,7 +81,8 @@ internal class WelcomeFlow(private val activity:Activity){
             .setInterpolator(PathInterpolator(.20f,.75f,.25f,1f)).start()
     }
     private fun privacy(review:Boolean){
-        page(1,"Privacy & data","Your device. Your controls.",!review){box->
+        page(1,"Privacy & data","iOSVolume 1.0.0",!review){box->
+            box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
             val info=label("• Appearance settings and selected app identifiers are stored on your device.\n\n• SystemUI samples the visible screen in memory for live blur and glass. The module does not save or upload captured frames.\n\n• Audio stream, output device and app playback information are used for volume controls. The module does not record microphone audio.\n\n• No analytics, account or remote data submission is added. Telegram is optional and opens externally. This acknowledgement controls the settings app, not LSPosed activation.",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(2).toFloat(),1f)}
             box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
             box.addView(button(if(review)"Close" else "I understand and agree",true){

@@ -126,11 +126,11 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private fun drawVolumeTitle(c:Canvas,expansion:Float,vis:Float){
         if(!palette.volumeTitle || !titleVisible || expansion<.50f)return
         val alpha=(vis*((expansion-.50f)/.50f).coerceIn(0f,1f)*255f).toInt()
-        titlePaint.textSize=dp(if(palette.exactIosBar)15f else 11f)
+        titlePaint.textSize=dp(if(palette.exactIosBar)12f else 11f)
         val half=(titlePaint.measureText(volumeTitle)*.5f+dp(5f)).coerceAtMost(width*.5f)
         val x=shape.centerX().coerceIn(half,width-half)
-        val h=dp(if(palette.exactIosBar)20f else 18f)
-        val gap=dp(if(palette.exactIosBar)8f else 4f)
+        val h=dp(if(palette.exactIosBar)17f else 18f)
+        val gap=dp(if(palette.exactIosBar)5f else 4f)
         val y=when{
             shape.top>=h+gap->shape.top-h-gap
             shape.bottom+gap+h<=height->shape.bottom+gap

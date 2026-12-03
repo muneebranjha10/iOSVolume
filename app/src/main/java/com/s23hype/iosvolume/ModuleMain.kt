@@ -561,7 +561,12 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                     if(stableSurface && moved)layoutCapsule()
                     mixer?.setMotion(settings.motion)
                     mixer?.setAppSettings(settings)
-                    if (moved && mixer==null && !installedLocked) reposition() else if(materialChanged)resetCapture()
+                    if (moved && mixer==null && !installedLocked) reposition() else if(materialChanged){
+                        // Discard a previous material's soft texture rather than
+                        // showing stale blurred pixels during a mode change.
+                        if(mixer==null){capsule?.clearBackdrop();lastGlassFrame=null;lastBlurFrame=null;lastGlassCrop.setEmpty()}
+                        resetCapture()
+                    }
                 } else if(!stockOnly) { main.removeCallbacks(prepare); main.post(prepare) }
             }
         }
@@ -1301,7 +1306,11 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val needsBlur=normalBlur || (optical && ((appearance.liquidBlur && blurDp>0) || appearance.safeGlass))
             // Capture enough neighboring pixels for the blur and stronger lens distortion.
             val baseMargin=if(morphing)32f else 18f
-            val opticalMargin=if(optical)(if(appearance.bodyRefraction && !forMixer)30f else 18f)*appearance.refractionPercent/100f else 0f
+            val opticalMargin=if(optical){
+                val strength=appearance.refractionPercent/100f
+                if(appearance.bodyRefraction && !forMixer)8f+8f*strength
+                else 4f+(if(appearance.glassStrength==1)39f else 25f)*strength
+            }else 0f
             val margin=px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin))
             r.inset(-margin, -margin); if (!r.intersect(bounds)) { retry(); return }
             val display = root.display?.displayId ?: 0
@@ -1322,7 +1331,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 val started = ScreenCaptureBridge.capture(display, r, scale, arrayOf(surface), true) { captured ->
                     worker.post process@{
                     // Drop a frame returned across a lock transition before processing it.
-                    if(closed || id!=serial || captureBlocked() || installedLocked){main.post{if(!closed && id==serial){pending=false;main.removeCallbacks(captureTimeout);if(!installedLocked && !locked() && !closing)main.postDelayed(tick,150L)}};return@process}
+                    if(closed || id!=serial || captureBlocked() || installedLocked){captured?.recycle();main.post{if(!closed && id==serial){pending=false;main.removeCallbacks(captureTimeout);if(!installedLocked && !locked() && !closing)main.postDelayed(tick,150L)}};return@process}
                     // Keep the unblurred and blurred samples paired. Both use the same
                     // crop, scale and timestamp; never pass a blurred frame to the capsule.
                     val bitmap=if(captured!=null)runCatching {
@@ -1336,7 +1345,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                             val t=((r.top-bounds.top)*fy).toInt().coerceIn(0,captured.height-1)
                             val w=(r.width()*fx).toInt().coerceIn(1,captured.width-l)
                             val h=(r.height()*fy).toInt().coerceIn(1,captured.height-t)
-                            android.graphics.Bitmap.createBitmap(captured,l,t,w,h)
+                            android.graphics.Bitmap.createBitmap(captured,l,t,w,h).also{if(it!==captured)captured.recycle()}
                         } else captured
                     }.getOrNull() else null
                     val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(needsBlur && bitmap!=null)runCatching{
@@ -1347,10 +1356,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                         try{mixerBlur.apply(small,px(blurDp.toFloat())*scale*ratio)}finally{if(small!==bitmap)small.recycle()}
                     }.onFailure{Log.w("iOSVolume","Mixer blur unavailable",it)}.getOrNull() else null
                     main.post {
-                        if (closed || id != serial || !pending) return@post
+                        if (closed || id != serial || !pending) {if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();return@post}
                         pending = false;main.removeCallbacks(captureTimeout)
-                        if(captureBlocked() || installedLocked){if(!installedLocked && !locked() && !closed && !closing)main.postDelayed(tick,150L);return@post}
-                        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2) { retry(); return@post }
+                        if(captureBlocked() || installedLocked){if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();if(!installedLocked && !locked() && !closed && !closing)main.postDelayed(tick,150L);return@post}
+                        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2) {if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();retry();return@post}
                         try {
                             if (!dialog.isShowing) { close(); return@post }
                             if (!(if(mixer!=null) mixerAllowed() else mediaOnly() || SystemClock.uptimeMillis()<mixerGraceUntil)) { main.postDelayed(tick,100L); return@post }

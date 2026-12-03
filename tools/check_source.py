@@ -20,10 +20,10 @@ assert re.findall(r'\bs\.(\w+)', row) == names, row
 for i in range(len(names)):
     assert re.search(r'it\.get(?:Int|Float|String)\(' + str(i) + r'\)', s), i
 build = (root / 'app/build.gradle.kts').read_text()
-version = re.search(r'versionName = "([0-9.]+)-beta"', build).group(1)
+version = re.search(r'versionName = "([0-9.]+)(?:-beta)?"', build).group(1)
 for file in ['MainActivity.kt','WelcomeFlow.kt']:
     assert version in (src / file).read_text(), file
-assert version + ' Public Beta' in (root / 'README.md').read_text()
+assert version in (root / 'README.md').read_text().splitlines()[0]
 print(f'PASS: {len(names)} settings fields, cursor order, read/write mappings and version {version}')
 
 # Optional HUD refinements must default off and be wired into both app UI and runtime.
@@ -123,7 +123,7 @@ assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar)' in module
 assert 'ExactIosGeometry.shape' in capsule and 'exactHeldVelocity' in capsule
 assert 'settings.copy(exactIosBar=checked)' in activity
 exact = (src / 'ExactIosGeometry.kt').read_text()
-assert 'NORMAL_LENGTH=179f' in exact and 'THIN_LENGTH=174f' in exact and 'HELD_LENGTH=209f' in exact
+assert 'NORMAL_LENGTH=143f' in exact and 'THIN_LENGTH=139f' in exact and 'HELD_LENGTH=167f' in exact
 assert 'val exactBlur=appearance.exactIosBar' in module
 print('PASS: optional reference profile and geometry guards present')
 
@@ -132,3 +132,15 @@ assert 'changeBarStyle(false,it)' in activity and 'changeBarStyle(true,it)' in a
 assert 'portraitY=old.height' in activity and 'landscapeY=old.height' in activity
 assert 'ExtraUiText.languages' in (src / 'UiText.kt').read_text()
 print('PASS: position transfer and language registry present')
+
+assert 'public_beta_notice' not in (src / 'WelcomeFlow.kt').read_text()
+assert 'FeatureHelp.help(this,title)' in activity
+assert '8f+8f*strength' in module
+assert 'captured?.recycle()' in module
+print('PASS: release branding, compact geometry, localized guidance and capture guards')
+
+help_text=(src / 'FeatureHelp.kt').read_text()
+help_rows=re.findall(r'^\s*"([\w-]+)" to "([^"\n]*)"\.split\(\'\|\'\)', help_text, re.M)
+assert len(help_rows)==23 and all(len(value.split('|'))==14 for _,value in help_rows)
+assert 'atmosphere.onFrame=' not in activity
+print('PASS: 23 languages with 14 localized feature explanations each; static settings surface')

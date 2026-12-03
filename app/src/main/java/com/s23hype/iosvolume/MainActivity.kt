@@ -141,23 +141,14 @@ class MainActivity : Activity() {
         if(changedTheme)animateTheme(settings.theme.toFloat())
     }
     private fun materialFor(view:View,radius:Float):android.graphics.drawable.Drawable =
-        SettingsGlassDrawable(view,radius,{settings.theme},{atmosphere.sourceFor(view)})
+        shape(0xff171b22.toInt(),radius.toInt(),0xff303744.toInt())
     private fun applyTheme(){
-        val theme=settings.theme
-        val color=Color.argb(if(blurSupported)when(theme){0->165;1->115;else->150} else 255,4,6,10)
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
-        atmosphere.setMaterial(theme.toFloat(),blurSupported)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff0c0f14.toInt()))
+        atmosphere.pauseMotion()
         glassViews.forEach{it.invalidate()}
-        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=theme.toFloat()}
+        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=0f}
     }
-    private fun animateTheme(target:Float){
-        themeAnimator?.cancel()
-        applyTheme()
-        body.alpha=.82f
-        body.animate().alpha(1f).setDuration(320L).setInterpolator(PathInterpolator(.22f,.72f,.25f,1f)).start()
-        runCatching{window.setBackgroundBlurRadius(if(blurSupported)dp(blurRadius())else 0)}
-    }
-    private fun blurRadius()=when(settings.theme){0->42;1->28;else->8}
+    private fun animateTheme(target:Float){applyTheme()}
     private fun render(animate:Boolean=true){
         updating=true
         side.select(if(settings.right)1 else 0,animate)
@@ -250,8 +241,8 @@ class MainActivity : Activity() {
         if(cfg==sandboxConfig)return
         val geometryChanged=sandboxConfig?.horizontalBar!=cfg.horizontalBar || sandboxConfig?.portraitLandscape!=cfg.portraitLandscape || sandboxConfig?.exactIosBar!=cfg.exactIosBar
         sandboxConfig=cfg
-        val sw=if(cfg.exactIosBar)if(cfg.horizontalBar)264 else 112 else if(cfg.horizontalBar)if(cfg.portraitLandscape)230 else 204 else 100
-        val sh=if(cfg.exactIosBar)if(cfg.horizontalBar)112 else 264 else if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
+        val sw=if(cfg.exactIosBar)(if(cfg.horizontalBar)ExactIosGeometry.SLOT_LONG else ExactIosGeometry.SLOT_SHORT).toInt() else if(cfg.horizontalBar)if(cfg.portraitLandscape)230 else 204 else 100
+        val sh=if(cfg.exactIosBar)(if(cfg.horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG).toInt() else if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
         if(geometryChanged)motionSandbox.layoutParams=FrameLayout.LayoutParams(dp(sw),dp(sh),Gravity.CENTER)
         motionSandbox.setStyle(cfg)
         if(currentPage==6){if(geometryChanged)motionSandbox.open(cfg.thinFirst && !cfg.keepFull);bindSandboxBackdrop()}
@@ -271,7 +262,8 @@ class MainActivity : Activity() {
             sandboxBackdrop=bmp
             frame.background=android.graphics.drawable.BitmapDrawable(resources,bmp).apply{gravity=Gravity.FILL;setFilterBitmap(true)}
         }
-        val radius=previewSettings().blurRadiusDp
+        val cfg=previewSettings()
+        val radius=if(cfg.sliderTheme!=2 || cfg.liquidBlur || cfg.safeGlass)cfg.blurRadiusDp else 0
         if(sandboxBlurRadius!=radius || sandboxBlurred==null){
             sandboxBlurRadius=radius
             sandboxBlurred=if(radius==0)raw else runCatching{MixerBackdropBlur().apply(raw,radius*resources.displayMetrics.density*raw.width/frame.width.toFloat())}.getOrDefault(raw)
@@ -372,7 +364,9 @@ class MainActivity : Activity() {
         group.background=materialFor(group,24f)
         group.elevation=0f
         body.addView(group,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(15)})
-        group.addView(text(title,19f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
+        group.addView(text(title,19f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        val help=FeatureHelp.help(this,title)
+        if(help.isNotEmpty())group.addView(text(help,13f,0xffb6c1d2.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         return group
     }
     private fun shape(color:Int,radius:Int=20,stroke:Int=0):GradientDrawable=GradientDrawable().apply{
@@ -391,7 +385,7 @@ class MainActivity : Activity() {
         }
         line.addView(text(symbol,22f,0xffb7d4ff.toInt(),true).apply{gravity=Gravity.CENTER;background=shape(0xff26344a.toInt(),14)},LinearLayout.LayoutParams(dp(46),dp(46)))
         val labels=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.START or Gravity.CENTER_VERTICAL;setPaddingRelative(dp(13),0,dp(8),0)}
-        labels.addView(text(title,16f,Color.WHITE,true));labels.addView(text(subtitle,12f,0xffa0a9ba.toInt()).apply{setPadding(0,dp(3),0,0)})
+        labels.addView(text(title,16f,Color.WHITE,true));labels.addView(text(FeatureHelp.help(this,title).ifEmpty{subtitle},12f,0xffa0a9ba.toInt()).apply{setPadding(0,dp(3),0,0)})
         line.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
         line.addView(MenuChevron(this,false),LinearLayout.LayoutParams(dp(24),dp(44)))
         return line
@@ -444,13 +438,13 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings=VolumeSettings.local(this);themeBlend=settings.theme.toFloat()
         window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=Color.TRANSPARENT
-        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         window.decorView.systemUiVisibility=0
-        blurSupported=runCatching{windowManager.isCrossWindowBlurEnabled}.getOrDefault(false)
+        blurSupported=false
         val root=FrameLayout(this)
         root.post{RefreshTarget.apply(window,root)}
         atmosphere=SettingsAtmosphere(this)
-        root.addView(atmosphere,FrameLayout.LayoutParams(-1,-1))
+        root.setBackgroundColor(0xff0c0f14.toInt())
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         root.addView(shell,FrameLayout.LayoutParams(-1,-1))
         val scroll=ScrollView(this).apply{isFillViewport=true;isVerticalScrollBarEnabled=false;clipToPadding=false};screenScroll=scroll
@@ -466,19 +460,23 @@ class MainActivity : Activity() {
         toolbar.addView(backButton,LinearLayout.LayoutParams(dp(44),dp(44)))
         pageTitle=text("iOSVolume",23f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.025f;isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(dp(8),0,dp(8),0);setAutoSizeTextTypeUniformWithConfiguration(14,23,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
         toolbar.addView(pageTitle,LinearLayout.LayoutParams(0,dp(50),1f))
-        toolbar.addView(text("β",17f,0xffb7d4ff.toInt(),true).apply{gravity=Gravity.CENTER;background=shape(0xff202b3e.toInt(),15)},LinearLayout.LayoutParams(dp(44),dp(44)))
+        toolbar.addView(text("文",18f,0xffd6e5ff.toInt(),true).apply{
+            gravity=Gravity.CENTER;contentDescription=tr("Language");isClickable=true;isFocusable=true
+            background=RippleDrawable(ColorStateList.valueOf(0x30ffffff),shape(0xff242b36.toInt(),14),null)
+            setOnClickListener{UiText.choose(this@MainActivity)}
+        },LinearLayout.LayoutParams(dp(44),dp(44)))
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
-        header.addView(DepthEmblem(this,0),LinearLayout.LayoutParams(-1,dp(108)))
-        header.addView(text("Make it yours",29f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.035f})
-        header.addView(text("${tr("Public Beta")} 0.9.31  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("iOSVolume",26f,Color.WHITE,true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2))
+        header.addView(text("Make it yours",16f,0xffc8d3e3.toInt(),false).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("1.0.0  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         body.addView(menu,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(17)})
-        val entries=listOf(Triple("Appearance","Glass, blur and refraction","◈"),Triple("Colors & lighting","Fill, icons and edge glow","◉"),Triple("Layout & motion","Position, preview and animation","≋"),Triple("Volume controls","Mixer, calls and individual apps","☷"),Triple("About","Beta information and support","ⓘ"),Triple("Animation studio","Advanced spring and motion controls","↝"))
+        val entries=listOf(Triple("Appearance","Glass, blur and refraction","◈"),Triple("Colors & lighting","Fill, icons and edge glow","◉"),Triple("Layout & motion","Position, preview and animation","≋"),Triple("Volume controls","Mixer, calls and individual apps","☷"),Triple("About","Privacy information","ⓘ"),Triple("Animation studio","Advanced spring and motion controls","↝"))
         entries.forEachIndexed{i,item->menu.addView(menuRow(item.first,item.second,item.third,i+1),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})}
-        val appearance=section("App theme")
+        val appearance=section("Default material")
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
         appearance.addView(themeChoice,LinearLayout.LayoutParams(-1,dp(48)))
         val volumeAppearance=section("Volume appearance")
@@ -716,8 +714,8 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("0.9.31 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
-        about.addView(action("Public Beta information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.reviewBeta()},LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
+        about.addView(text("1.0.0",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         about.addView(action("Open source licenses"){showLicenses()},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -735,18 +733,21 @@ class MainActivity : Activity() {
         behavior.removeView(callHint);visibility.addView(callHint,LinearLayout.LayoutParams(-1,-2))
         onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0)showPage(0,true)else finish()}
         for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
-            choice.source={atmosphere.sourceFor(choice)};glassViews.add(choice)
+            choice.source=null;glassViews.add(choice)
         }
-        val visibleGlass=Rect()
-        atmosphere.onFrame={if(settings.theme==2)glassViews.forEach{if(it.isShown && it.getGlobalVisibleRect(visibleGlass))it.postInvalidateOnAnimation()}}
-        scroll.setOnScrollChangeListener{_,_,_,_,_->if(settings.theme==2)glassViews.forEach{it.invalidate()}}
+        // Allow translated switches to wrap instead of clipping fixed-height rows.
+        fun fitLabels(v:View){
+            if(v is Switch){
+                v.minHeight=dp(52)
+                v.layoutParams=v.layoutParams.apply{height=android.view.ViewGroup.LayoutParams.WRAP_CONTENT}
+                v.setPaddingRelative(v.paddingStart,dp(9),v.paddingEnd,dp(9))
+            }
+            if(v is android.view.ViewGroup)for(i in 0 until v.childCount)fitLabels(v.getChildAt(i))
+        }
+        fitLabels(body)
         setContentView(root);root.requestApplyInsets()
         render(false);applyTheme();showPage(savedInstanceState?.getInt("menu_page",0) ?: 0,false)
-        blurListener=java.util.function.Consumer<Boolean>{enabled->runOnUiThread{
-            if(!isDestroyed){blurSupported=enabled;applyTheme();runCatching{window.setBackgroundBlurRadius(if(enabled)dp(blurRadius())else 0)}}
-        }}
-        runCatching{windowManager.addCrossWindowBlurEnabledListener(mainExecutor,blurListener!!)}
-        runCatching{window.setBackgroundBlurRadius(if(blurSupported)dp(blurRadius())else 0)}
+        runCatching{window.setBackgroundBlurRadius(0)}
         root.post{
             if(!isDestroyed){welcome=WelcomeFlow(this);welcome?.show(false)}
             if(!entrancePlayed && !isDestroyed){
@@ -766,7 +767,7 @@ class MainActivity : Activity() {
         val content=runCatching{assets.open(path).bufferedReader().use{it.readText()}}.getOrDefault("See the source repository.")
         android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content).setPositiveButton(tr("Close"),null).show()
     }
-    override fun onResume(){super.onResume();if(::atmosphere.isInitialized)atmosphere.resumeMotion();resumeSandbox()}
+    override fun onResume(){super.onResume();resumeSandbox()}
     override fun onPause(){if(::motionSandbox.isInitialized)motionSandbox.dispose();flushSettings();if(::atmosphere.isInitialized)atmosphere.pauseMotion();if(::preview.isInitialized)preview.stopDemo();if(::opticsPreview.isInitialized)opticsPreview.stopDemo();super.onPause()}
     override fun onDestroy(){
         if(::motionSandbox.isInitialized)motionSandbox.dispose()
@@ -936,7 +937,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             for(i in -4..10){val x=i*bw*.19f;canvas.drawLine(x,0f,x+bw*.65f,bh.toFloat(),brush)}
             previewBitmap=bitmap;wallpaper=previewShader(bitmap)
         }
-        val radius=settings.blurRadiusDp
+        val radius=if(settings.sliderTheme!=2 || settings.liquidBlur || settings.safeGlass)settings.blurRadiusDp else 0
         if(previewBlurRadius!=radius){
             previewBlurRadius=radius
             val raw=previewBitmap
