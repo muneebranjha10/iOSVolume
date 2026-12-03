@@ -97,13 +97,13 @@ internal class VolumeOptics(private val density:Float){
                 float2 displacement=fullBody>0.5?unifiedOffset:normal*bendStrength*bend;
                 float2 coord=pos-displacement;
                 half4 col=image.eval(coord);
-                if(fullBody<0.5 && bendStrength>0.0 && strength>0.5 && bend>0.12){
+                if(fullBody<0.5 && bendStrength>0.0 && strength>0.5 && bend>0.12 && hud<0.5){
                     float2 split=normal*min(bendStrength*0.035,1.5)*bend;
                     col.r=mix(col.r,image.eval(coord-split).r,half(bend*0.48));
                     col.b=mix(col.b,image.eval(coord+split).b,half(bend*0.48));
                 }
                 half lum=dot(col.rgb,half3(0.2126,0.7152,0.0722));
-                col.rgb=clamp(mix(half3(lum),col.rgb,half(mix(1.15,1.04,hud))),0.0,1.0);
+                col.rgb=clamp(mix(half3(lum),col.rgb,half(mix(1.15,1.10,hud))),0.0,1.0);
                 col.rgb=mix(col.rgb,half3(tint.rgb),half(tint.a));
                 if(band>0.0){
                     float light=clamp(dot(normal,float2(-0.707,-0.707)),0.0,1.0);

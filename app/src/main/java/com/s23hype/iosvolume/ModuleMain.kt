@@ -354,15 +354,27 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private var captureCost=8f
     private var statSince=0L
     private var statFrames=0
-    private fun captureInterval():Long = if(settings.batteryGlass) 33L else if(requestedRefresh>=110f) 8L else 16L
+    // Clear glass prioritizes spatial detail; if capture is expensive, pace
+    // background updates rather than progressively destroying texture detail.
+    private fun clearOptics():Boolean{
+        if(settings.batteryGlass || settings.safeGlass || (settings.liquidBlur && settings.blurRadiusDp>0))return false
+        return if(mixer!=null)settings.resolvedMixerTheme==2 || (settings.sliderTheme==2 && mixer?.isMorphing()==true) else settings.sliderTheme==2
+    }
+    private fun captureInterval():Long {
+        if(settings.batteryGlass)return 33L
+        val base=if(requestedRefresh>=110f)8L else 16L
+        return if(clearOptics())maxOf(base,(captureCost*1.12f).toLong().coerceIn(8L,40L)) else base
+    }
     private fun recordBackdrop() {
         val now=SystemClock.uptimeMillis()
         val cost=(now-lastCaptureStart).coerceAtLeast(1L).toFloat()
         captureCost=captureCost*.85f+cost*.15f
         // Budget against the display period, not a 40 FPS target.
         val budget=if(settings.batteryGlass)33f else if(requestedRefresh>=110f)9f else 16f
-        if(captureCost>budget*1.5f)captureScale=(captureScale-.045f).coerceAtLeast(.35f)
-        else if(captureCost<budget*.85f)captureScale=(captureScale+.012f).coerceAtMost(.90f)
+        if(!clearOptics()){
+            if(captureCost>budget*1.5f)captureScale=(captureScale-.045f).coerceAtLeast(.35f)
+            else if(captureCost<budget*.85f)captureScale=(captureScale+.012f).coerceAtMost(.90f)
+        }
         if(statSince==0L)statSince=now
         statFrames++
         if(now-statSince>=1500L) {
@@ -539,7 +551,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
                 val moved = applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
-                val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction
+                val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass
                 settings = applied;settingsLoaded=true
                 if (installed && installedLocked && !settings.lockscreenBar){dialog.dismiss();return@post}
                 if (installed) {
@@ -1284,7 +1296,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val morphing=mixer?.isMorphing()==true
             val optical=if(forMixer)appearance.resolvedMixerTheme==2 || (appearance.sliderTheme==2 && morphing) else appearance.sliderTheme==2
             val normalBlur=if(forMixer)appearance.resolvedMixerTheme!=2 || (appearance.sliderTheme!=2 && morphing) else appearance.sliderTheme!=2
-            val needsBlur=normalBlur || (optical && (appearance.liquidBlur || appearance.safeGlass))
+            val needsBlur=normalBlur || (optical && ((appearance.liquidBlur && blurDp>0) || appearance.safeGlass))
             // Capture enough neighboring pixels for the blur and stronger lens distortion.
             val baseMargin=if(morphing)32f else 18f
             val opticalMargin=if(optical)(if(appearance.bodyRefraction && !forMixer)30f else 18f)*appearance.refractionPercent/100f else 0f
@@ -1292,8 +1304,12 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             r.inset(-margin, -margin); if (!r.intersect(bounds)) { retry(); return }
             val display = root.display?.displayId ?: 0
             pending = true; val id = ++serial
-            val wanted=if(optical)captureScale.coerceAtLeast(.35f)else .30f
-            val pixelLimit=if(optical){if(forMixer)360_000.0 else 125_000.0}else 160_000.0
+            val sharp=optical && !appearance.batteryGlass && !appearance.safeGlass && !(appearance.liquidBlur && blurDp>0)
+            val wanted=if(sharp)1f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
+            // Bounded ROI budget: avoid low-resolution capture for the small
+            // HUD, without allocating unrestricted full-display buffers.
+            val pixelLimit=if(sharp){if(forMixer)720_000.0 else 600_000.0}
+                else if(optical){if(forMixer)360_000.0 else 125_000.0}else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()
             timeoutSerial=id;main.removeCallbacks(captureTimeout)

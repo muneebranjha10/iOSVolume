@@ -426,11 +426,13 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         try { drawCapsule(canvas); cadence.record(drawStarted); if (!handedOff && !readyPosted && shown >= .32f && (if(horizontalBar)width >= dp(180f) && height >= dp(72f) else width >= dp(65f) && height >= dp(190f))) { readyPosted = true; post { frameReady(); readyPosted = false } } } catch (e: Throwable) { broken = true; android.util.Log.e("iOSVolume", "Glass shader failed", e); post { failure() } }
     }
     private fun drawHudMaterial(c:Canvas,radius:Float,opacity:Int):Boolean{
-        val sharp=rawShader ?: backgroundShader
+        val clear=materialTheme==2 && !liquidBlur && !palette.safeGlass
+        // Clear mode never substitutes the blurred texture for its sharp source.
+        val sharp=if(clear)rawShader else rawShader ?: backgroundShader
         val soft=backgroundShader
         val optical=materialTheme==2 && liquidMaterial.draw(c,p,shape,radius,sharp,opacity,0x301c2331,volumeOptics=true,heavy=heavyGlass,softSource=soft,hud=true)
         if(!optical)GlassMaterial.hudSurface(c,p,shape,radius,
-            if(materialTheme==2 && !liquidBlur && !palette.safeGlass)sharp else soft ?: sharp,palette,opacity)
+            if(clear)sharp else soft ?: sharp,palette,opacity)
         return optical
     }
     private fun drawCapsule(c: Canvas) {

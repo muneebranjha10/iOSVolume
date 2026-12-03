@@ -108,3 +108,10 @@ assert 'if (installed && (!installedLocked || committed))' in module
 assert 'if(broken || showTarget==0f || shown<.12f)return false' in capsule
 assert 'if(disposed || !visible || !enabled)return' in (src / 'AppVolumePage.kt').read_text()
 print('PASS: studio input, preview backdrop, spring exit and native fallback guards present')
+
+# Sharp Liquid Glass capture must preserve detail outside battery/blur modes.
+assert 'val wanted=if(sharp)1f' in module
+assert 'if(!clearOptics())' in module
+assert 'val sharp=if(clear)rawShader else rawShader ?: backgroundShader' in capsule
+assert '&& hud<0.5' in optics
+print('PASS: sharp capture budget and clear HUD optical source guards present')
