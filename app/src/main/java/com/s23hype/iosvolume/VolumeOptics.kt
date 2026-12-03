@@ -40,6 +40,7 @@ internal class VolumeOptics(private val density:Float){
                 // shrinks. Limit the rim width relative to the narrow dimension.
                 lens.setFloatUniform("bodyStrength",if(fullBody) (if(heavy)8f else 5f)*density*refraction.coerceIn(0f,2f) else 0f)
                 lens.setFloatUniform("hud",if(hud)1f else 0f)
+                lens.setFloatUniform("fullBody",if(fullBody)1f else 0f)
                 lens.setFloatUniform("darkRim",if(darkRim)1f else 0f)
                 lens.setFloatUniform("strength",if(heavy)1f else 0f)
                 lens.setFloatUniform("rimWidth",if(hud) min((if(darkRim)1.0f else 2.8f)*density,min(r.width(),r.height())*.10f).coerceAtLeast(.35f) else (2.8f*density).coerceAtLeast(1f))
@@ -66,6 +67,7 @@ internal class VolumeOptics(private val density:Float){
             uniform float bendStrength;
             uniform float bodyStrength;
             uniform float hud;
+            uniform float fullBody;
             uniform float darkRim;
             uniform float strength;
             uniform float rimWidth;
@@ -92,10 +94,10 @@ internal class VolumeOptics(private val density:Float){
                 float2 amplitude=min(float2(bodyStrength),halfSize*0.36);
                 float profile=0.66+0.34*clamp(dot(uv,uv)*0.5,0.0,1.0);
                 float2 unifiedOffset=uv*amplitude*profile;
-                float2 displacement=bodyStrength>0.0?unifiedOffset:normal*bendStrength*bend;
+                float2 displacement=fullBody>0.5?unifiedOffset:normal*bendStrength*bend;
                 float2 coord=pos-displacement;
                 half4 col=image.eval(coord);
-                if(bodyStrength<=0.0 && strength>0.5 && bend>0.12){
+                if(fullBody<0.5 && bendStrength>0.0 && strength>0.5 && bend>0.12){
                     float2 split=normal*min(bendStrength*0.035,1.5)*bend;
                     col.r=mix(col.r,image.eval(coord-split).r,half(bend*0.48));
                     col.b=mix(col.b,image.eval(coord+split).b,half(bend*0.48));

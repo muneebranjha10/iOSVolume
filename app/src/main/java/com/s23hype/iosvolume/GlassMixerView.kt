@@ -234,7 +234,7 @@ internal class GlassMixerView(
         invalidate()
     }
     private fun switchPage(on:Boolean){
-        appsOpen=on;appPage.show(on);active=-1;modePress=-1;modeDragging=false
+        appsOpen=on;appPage.show(on);active=-1;modePress=-1;modeDragging=false;tabPressed=false;lastWritten=-1;lastTouchFraction=Float.NaN
         pageAnimator?.cancel();pageAnimator=ValueAnimator.ofFloat(pageBlend,if(on)1f else 0f).apply{
             duration=360L;interpolator=android.view.animation.PathInterpolator(.25f,.1f,.25f,1f)
             addUpdateListener{pageBlend=it.animatedValue as Float;postInvalidateOnAnimation()};start()
@@ -724,7 +724,12 @@ internal class GlassMixerView(
         if(appsOpen){
             if(pageBlend<.95f)return
             val local=MotionEvent.obtain(e)
-            local.offsetLocation(localX-e.x,localY-e.y)
+            val scale=transformScale.coerceAtLeast(.01f)
+            val inverse=android.graphics.Matrix().apply{
+                setScale(1f/scale,1f/scale,transformPivotX,transformPivotY)
+                postTranslate(-animationOffset,0f)
+            }
+            local.transform(inverse)
             try{appPage.touch(local)}finally{local.recycle()}
             return
         }

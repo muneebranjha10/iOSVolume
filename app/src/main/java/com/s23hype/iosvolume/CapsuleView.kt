@@ -75,6 +75,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private var frame: Bitmap? = null
     private val lastShape = RectF()
     private var backdropDirty = true
+    private var previewBackdrop=false
     private var readyPosted = false
     private var rightSide = false
     private var cyan = false
@@ -251,6 +252,13 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         backdropDirty = true
         invalidate()
     }
+    // Only used by the in-app sandbox. Coordinates are local to this view,
+    // and the source is a generated bitmap, never a screen capture.
+    fun setPreviewBackdrop(blurred:Bitmap,rect:Rect,raw:Bitmap){
+        previewBackdrop=true
+        setBackdrop(blurred,rect,raw.width.toFloat()/rect.width().coerceAtLeast(1),raw.height.toFloat()/rect.height().coerceAtLeast(1),raw)
+    }
+    private fun backdropLocation(){if(previewBackdrop){loc[0]=0;loc[1]=0}else getLocationOnScreen(loc)}
     fun setStyle(settings: VolumeSettings) {
         if(horizontalBar!=settings.horizontalBar){
             horizontalBar=settings.horizontalBar;cancelGesture();compactMode=false;expandTarget=1f;expanded=1f;shapeVelocity=0f;start()
@@ -267,7 +275,9 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun clearBackdrop() { frame = null; backgroundShader = null; rawShader=null; backdropDirty = true; invalidate() }
     fun markHandedOff() { handedOff = true }
     fun open(startCompact: Boolean = false) {
+        cancelGesture()
         titleVisible=false;compactTouch=false;temporaryExpansion=false;removeCallbacks(expandThin)
+        velocity=0f;edgePulse=0f;edgeVelocity=0f;edgePulseTarget=0f;edgeUntil=0L
         val useCompact=startCompact && !palette.keepFull
         shown = .04f; expanded = if (useCompact) 0f else 1f; showTarget = 1f
         holdSqueeze=0f;holdTarget=0f;holdVelocity=0f
@@ -323,7 +333,9 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         showTarget = 0f
         stretchTarget = 0f; stretchUntil = 0L; edgePulseTarget = 0f; edgeUntil = 0L; start()
     }
-    fun dispose() { cancelGesture(); ticking = false; removeCallbacks(step); removeCallbacks(compact); frame = null; backgroundShader = null;rawShader=null }
+    fun dispose() { cancelGesture(); ticking = false; removeCallbacks(step); removeCallbacks(compact); clearBackdrop() }
+    fun exitSettled():Boolean=broken || (showTarget==0f && shown<=.003f && abs(showVelocity)<.02f)
+    override fun onDetachedFromWindow(){dispose();super.onDetachedFromWindow()}
     fun syncActualVolume(v:Float){
         val actual=v.coerceIn(0f,1f)
         if(dragging){
@@ -365,10 +377,10 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun isAdjusting(): Boolean = dragging || abs(target-level) > .003f || abs(velocity) > .03f || abs(stretch-stretchTarget) > .025f
     private val compact = Runnable { if (!palette.keepFull && !dragging && showTarget > 0f) { compactMode=true; expandTarget = 0f; titleVisible=false;start() } }
     private fun scheduleCompact(delay: Long) { compactAt = SystemClock.uptimeMillis()+delay; removeCallbacks(compact); postDelayed(compact, delay) }
-    private fun start() { if (!ticking) { ticking = true; last = 0L; postOnAnimation(step) } }
+    private fun start() { if (!broken && !ticking) { ticking = true; last = 0L; postOnAnimation(step) } }
     private val step = object : Runnable {
         override fun run() {
-            if (!ticking || broken) return
+            if (!ticking || broken){ticking=false;return}
             val now = System.nanoTime()
             val elapsed = if (last == 0L) 1f/120f else ((now-last)/1e9f).coerceIn(.001f,.10f)
             last = now
@@ -400,7 +412,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 holdSqueeze+=holdVelocity*dt
             }
             if(compactMode && expanded<.50f && expandTarget==0f)titleVisible=false
-            waveMoving=liquid.advance(level,elapsed)
+            waveMoving=if(motionStyle==0 || (liquid.waveScale<=0f && motionStyle!=2)){liquid.reset(level);false}else liquid.advance(level,elapsed)
             invalidate()
             if (!waveMoving && abs(holdSqueeze-holdTarget)<.002f && abs(holdVelocity)<.01f && abs(shown-showTarget)<.002f && abs(showVelocity)<.01f && abs(expanded-expandTarget)<.002f && abs(shapeVelocity)<.01f && abs(level-target)<.002f && abs(velocity)<.01f && abs(stretch-stretchTarget)<.002f && abs(stretchVelocity)<.01f && (dragging || stretchTarget==0f) && edgePulseTarget==0f && abs(edgePulse)<.003f && abs(edgeVelocity)<.02f) { shown=showTarget; expanded=expandTarget; level=target; stretch=stretchTarget; edgePulse=0f; edgeVelocity=0f; ticking=false; invalidate() }
             if (ticking) postOnAnimation(this)
@@ -409,7 +421,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private val cadence=RenderCadence("Capsule")
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (broken) return
+        if (broken || (showTarget==0f && shown<=.003f)) return
         val drawStarted=System.nanoTime()
         try { drawCapsule(canvas); cadence.record(drawStarted); if (!handedOff && !readyPosted && shown >= .32f && (if(horizontalBar)width >= dp(180f) && height >= dp(72f) else width >= dp(65f) && height >= dp(190f))) { readyPosted = true; post { frameReady(); readyPosted = false } } } catch (e: Throwable) { broken = true; android.util.Log.e("iOSVolume", "Glass shader failed", e); post { failure() } }
     }
@@ -476,7 +488,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         p.style=Paint.Style.FILL
         if(shader!=null || rawShader!=null){
             val oldX=loc[0];val oldY=loc[1]
-            getLocationOnScreen(loc)
+            backdropLocation()
             if(oldX!=loc[0] || oldY!=loc[1])backdropDirty=true
             if(backdropDirty){
                 matrix.setScale(1f/scale,1f/scaleY)
@@ -543,7 +555,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         edgeGlow.halo(c,shape,radius,true,vis,expansion,progress,glowPulse)
         val opacity=(vis*255).toInt()
         val shader=backgroundShader
-        val oldX=loc[0];val oldY=loc[1];getLocationOnScreen(loc)
+        val oldX=loc[0];val oldY=loc[1];backdropLocation()
         if(oldX!=loc[0] || oldY!=loc[1])backdropDirty=true
         if(backdropDirty){
             matrix.setScale(1f/scale,1f/scaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());rawShader?.setLocalMatrix(matrix)
@@ -580,6 +592,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun handle(e: MotionEvent): Boolean {
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if(broken || showTarget==0f || shown<.12f)return false
                 val compactHit=compactMode && if(horizontalBar)
                     e.x>=shape.left-dp(10f) && e.x<=shape.right+dp(10f) && abs(e.y-shape.centerY())<=dp(24f)
                 else e.y>=shape.top-dp(10f) && e.y<=shape.bottom+dp(10f) && abs(e.x-shape.centerX())<=dp(24f)

@@ -31,7 +31,8 @@ internal class LiquidFill {
         val y=r.bottom-r.height()*f
         val limit=min(y-r.top,r.bottom-y).coerceAtLeast(0f)
         val amp=if(style==0)0f else (bend*r.width()*.40f*waveScale).coerceIn(-limit*.8f,limit*.8f)
-        path.reset();path.moveTo(r.left,y)
+        path.reset();if(f<=0f)return path
+        path.moveTo(r.left,y)
         path.cubicTo(r.left+r.width()*.26f,y-amp,r.right-r.width()*.26f,y-amp,r.right,y)
         path.lineTo(r.right,r.bottom);path.lineTo(r.left,r.bottom);path.close()
         return path

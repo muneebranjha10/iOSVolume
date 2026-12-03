@@ -60,8 +60,8 @@ assert 'if(temporaryExpansion && !palette.keepFull)' in capsule
 assert 'c.drawRoundRect(x-half,y,x+half,y+h' not in capsule
 assert 'displaceForPress(vis)' in capsule
 optics = (src / 'VolumeOptics.kt').read_text()
-assert 'bodyStrength>0.0?unifiedOffset:normal*bendStrength*bend' in optics
-assert 'bodyStrength<=0.0 && strength>0.5' in optics
+assert 'fullBody>0.5?unifiedOffset:normal*bendStrength*bend' in optics
+assert 'fullBody<0.5 && bendStrength>0.0 && strength>0.5' in optics
 print('PASS: temporary hold, floating text, edge displacement and unified optical guards present')
 
 # Lock-screen layout must respect OEM window policy and retain native fallback.
@@ -98,3 +98,13 @@ for key in ["openSpeed","closeSpeed","expandSpeed","shrinkSpeed","fillSpeed","sp
     assert 'settings.copy('+key+'=it+' in activity
     assert ('palette.'+key in capsule or 'settings.'+key in capsule)
 print('PASS: optional animation studio controls and capsule wiring present')
+
+# Studio, lifecycle and close/lock regression guards.
+assert 'motionSandbox.handle(event)' in activity
+assert 'setPreviewBackdrop(soft,crop,raw)' in activity
+assert 'resumeSandbox()' in activity
+assert 'fun exitSettled()' in capsule and 'capsule?.exitSettled()==false' in module
+assert 'if (installed && (!installedLocked || committed))' in module
+assert 'if(broken || showTarget==0f || shown<.12f)return false' in capsule
+assert 'if(disposed || !visible || !enabled)return' in (src / 'AppVolumePage.kt').read_text()
+print('PASS: studio input, preview backdrop, spring exit and native fallback guards present')

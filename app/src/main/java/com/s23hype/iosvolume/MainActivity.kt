@@ -70,7 +70,9 @@ class MainActivity : Activity() {
     private val motionLabels=ArrayList<TextView>()
     private val motionSliders=ArrayList<SeekBar>()
     private var sandboxLevel=.55f
-    private var sandboxFull=true
+    private var sandboxBackdrop:Bitmap?=null
+    private var sandboxBlurred:Bitmap?=null
+    private var sandboxBlurRadius=-1
     private var sandboxConfig:VolumeSettings?=null
     private lateinit var compactSizeSwitch:Switch
     private lateinit var bodyRefractionSwitch:Switch
@@ -226,6 +228,37 @@ class MainActivity : Activity() {
         val sh=if(cfg.horizontalBar)if(cfg.portraitLandscape)100 else 80 else 230
         if(geometryChanged)motionSandbox.layoutParams=FrameLayout.LayoutParams(dp(sw),dp(sh),Gravity.CENTER)
         motionSandbox.setStyle(cfg)
+        if(currentPage==6)bindSandboxBackdrop()
+    }
+    private fun bindSandboxBackdrop(){
+        if(currentPage!=6 || !::motionSandbox.isInitialized || !motionSandbox.isAttachedToWindow)return
+        val frame=motionSandboxFrame
+        if(frame.width<=0 || frame.height<=0 || motionSandbox.width<=0 || motionSandbox.height<=0)return
+        val raw=sandboxBackdrop ?: Bitmap.createBitmap(192,144,Bitmap.Config.ARGB_8888).also{bmp->
+            val c=Canvas(bmp);val p=Paint(Paint.ANTI_ALIAS_FLAG)
+            p.shader=LinearGradient(0f,0f,192f,144f,intArrayOf(0xff223750.toInt(),0xff718eaa.toInt(),0xff473659.toInt()),null,Shader.TileMode.CLAMP)
+            c.drawRect(0f,0f,192f,144f,p);p.shader=null
+            p.color=0xffb88fae.toInt();c.drawCircle(137f,91f,52f,p)
+            p.color=0xff729cb5.toInt();c.drawCircle(33f,30f,49f,p)
+            p.color=0x64ffffff;p.strokeWidth=1.5f
+            for(i in -4..9)c.drawLine(i*29f,0f,i*29f+112f,144f,p)
+            sandboxBackdrop=bmp
+            frame.background=android.graphics.drawable.BitmapDrawable(resources,bmp).apply{gravity=Gravity.FILL;setFilterBitmap(true)}
+        }
+        val radius=settings.blurRadiusDp
+        if(sandboxBlurRadius!=radius || sandboxBlurred==null){
+            sandboxBlurRadius=radius
+            sandboxBlurred=if(radius==0)raw else runCatching{MixerBackdropBlur().apply(raw,radius*resources.displayMetrics.density*raw.width/frame.width.toFloat())}.getOrDefault(raw)
+        }
+        val crop=Rect(-motionSandbox.left,-motionSandbox.top,frame.width-motionSandbox.left,frame.height-motionSandbox.top)
+        val soft=sandboxBlurred ?: raw
+        motionSandbox.setPreviewBackdrop(soft,crop,raw)
+    }
+    private fun resumeSandbox(){
+        if(currentPage!=6 || !::motionSandbox.isInitialized)return
+        motionSandbox.open(settings.thinFirst && !settings.keepFull)
+        motionSandbox.syncActualVolume(sandboxLevel)
+        motionSandboxFrame.post{if(currentPage==6 && !isDestroyed)bindSandboxBackdrop()}
     }
     private fun colorLabel(color:Int):String=if(color==0)tr("Auto") else String.format(java.util.Locale.US,"#%06X",color and 0xffffff)
     private fun chooseColor(title:String,current:Int,defaultColor:Int,change:(Int)->Unit){
@@ -349,7 +382,7 @@ class MainActivity : Activity() {
         val visible=pageGroups[currentPage].orEmpty()
         for(group in panels){group.animate().cancel();group.alpha=1f;group.translationY=0f;group.scaleX=1f;group.scaleY=1f;group.visibility=if(group in visible)View.VISIBLE else View.GONE}
         if(currentPage!=3)preview.stopDemo()
-        if(currentPage!=6)motionSandbox.dispose() else {motionSandbox.open(settings.thinFirst && !settings.keepFull);sandboxFull=!settings.thinFirst || settings.keepFull}
+        if(currentPage!=6)motionSandbox.dispose() else resumeSandbox()
         if(currentPage!=1)opticsPreview.stopDemo()
         val entering=if(currentPage==0)listOf(hero)+ (0 until menu.childCount).map{menu.getChildAt(it)} else visible
         val direction=if(currentPage==0 && previous!=0)-1f else 1f
@@ -412,7 +445,7 @@ class MainActivity : Activity() {
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
         header.addView(DepthEmblem(this,0),LinearLayout.LayoutParams(-1,dp(108)))
         header.addView(text("Make it yours",29f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.035f})
-        header.addView(text("${tr("Public Beta")} 0.9.27  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("${tr("Public Beta")} 0.9.28  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -591,18 +624,26 @@ class MainActivity : Activity() {
         motionSandboxFrame=FrameLayout(this).apply{background=shape(0xff29374b.toInt(),20);clipChildren=true;clipToPadding=true}
         motionSandbox=CapsuleView(this,sandboxLevel,{value->sandboxLevel=value;motionSandbox.syncActualVolume(value)},{},{})
         motionSandbox.markHandedOff()
+        motionSandbox.setOnTouchListener{v,event->
+            val handled=motionSandbox.handle(event)
+            if(event.actionMasked==MotionEvent.ACTION_DOWN && handled)v.parent?.requestDisallowInterceptTouchEvent(true)
+            if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL)v.parent?.requestDisallowInterceptTouchEvent(false)
+            handled
+        }
+        motionSandbox.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(currentPage==6)bindSandboxBackdrop()}
+        motionSandboxFrame.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(currentPage==6)bindSandboxBackdrop()}
         motionSandboxFrame.addView(motionSandbox,FrameLayout.LayoutParams(dp(100),dp(230),Gravity.CENTER))
         studio.addView(motionSandboxFrame,LinearLayout.LayoutParams(-1,dp(240)).apply{topMargin=dp(10)})
-        studio.addView(action("Switch preview orientation"){previewLandscape=!previewLandscape;render(false);motionSandbox.open(false);sandboxFull=true},LinearLayout.LayoutParams(-1,dp(44)))
+        studio.addView(action("Switch preview orientation"){previewLandscape=!previewLandscape;render(false);motionSandbox.open(false)},LinearLayout.LayoutParams(-1,dp(44)))
         fun sandboxRow(first:String,second:String,one:()->Unit,two:()->Unit){
             val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
             row.addView(action(first,one),LinearLayout.LayoutParams(0,dp(44),1f))
             row.addView(action(second,two),LinearLayout.LayoutParams(0,dp(44),1f).apply{marginStart=dp(6)})
             studio.addView(row,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
         }
-        sandboxRow("Open panel","Close panel",{motionSandbox.open(false);sandboxFull=true},{motionSandbox.collapse()})
+        sandboxRow("Open panel","Close panel",{motionSandbox.open(false)},{motionSandbox.collapse()})
         sandboxRow("Volume up","Volume down",{sandboxLevel=(sandboxLevel+.15f).coerceAtMost(1f);motionSandbox.reopen();motionSandbox.hardwarePress();motionSandbox.setVolume(sandboxLevel)},{sandboxLevel=(sandboxLevel-.15f).coerceAtLeast(0f);motionSandbox.reopen();motionSandbox.hardwarePress();motionSandbox.setVolume(sandboxLevel)})
-        sandboxRow("Expand panel","Shrink panel",{motionSandbox.previewExpansion(true);sandboxFull=true},{motionSandbox.previewExpansion(false);sandboxFull=settings.keepFull})
+        sandboxRow("Expand panel","Shrink panel",{motionSandbox.previewExpansion(true)},{motionSandbox.previewExpansion(false)})
         val advanced=section("Advanced motion")
         customMotionSwitch=Switch(this).apply{text=tr("Custom animation controls");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(customMotion=checked))}}
         advanced.addView(customMotionSwitch,LinearLayout.LayoutParams(-1,dp(52)))
@@ -650,7 +691,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("0.9.27 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("0.9.28 · ${tr("Public Beta")}",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(action("Public Beta information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.reviewBeta()},LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -700,9 +741,11 @@ class MainActivity : Activity() {
         val content=runCatching{assets.open(path).bufferedReader().use{it.readText()}}.getOrDefault("See the source repository.")
         android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content).setPositiveButton(tr("Close"),null).show()
     }
-    override fun onResume(){super.onResume();if(::atmosphere.isInitialized)atmosphere.resumeMotion()}
+    override fun onResume(){super.onResume();if(::atmosphere.isInitialized)atmosphere.resumeMotion();resumeSandbox()}
     override fun onPause(){if(::motionSandbox.isInitialized)motionSandbox.dispose();flushSettings();if(::atmosphere.isInitialized)atmosphere.pauseMotion();if(::preview.isInitialized)preview.stopDemo();if(::opticsPreview.isInitialized)opticsPreview.stopDemo();super.onPause()}
     override fun onDestroy(){
+        if(::motionSandbox.isInitialized)motionSandbox.dispose()
+        sandboxBackdrop=null;sandboxBlurred=null
         flushSettings();welcome?.dismiss();welcome=null
         themeAnimator?.cancel();if(::atmosphere.isInitialized)atmosphere.pauseMotion()
         blurListener?.let{runCatching{windowManager.removeCrossWindowBlurEnabledListener(it)}}

@@ -30,6 +30,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
         var stretchTarget=0f
         var stretchUntil=0L
         var lastSent=item.value
+        var writeSerial=0
     }
     private val ui=Handler(Looper.getMainLooper())
     private var selected=emptySet<String>()
@@ -72,7 +73,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
     }
     fun show(on:Boolean){
         visible=on
-        if(on){refresh(true);start()} else {generation++;pending=false;drag?.let{it.stretchTarget=0f;it.stretchUntil=0L};drag=null;downButton=0}
+        if(on){refresh(true);start()} else {generation++;pending=false;drag?.let{it.stretchTarget=0f;it.stretchUntil=0L};drag=null;downButton=0;host.removeCallbacks(step);running=false}
     }
     fun dispose(){disposed=true;visible=false;drag=null;generation++;host.removeCallbacks(step);ui.removeCallbacks(step);running=false;rows=emptyList()}
     private fun read(uid:Int):Int?=runCatching{(getter?.invoke(audio,uid) as? Int)?.takeIf{it in 0..100}}.getOrNull()
@@ -82,6 +83,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
         lastLoad=now;pending=true
         val token=++generation
         val packages=selected.toSet()
+        val existingItems=rows.associate{it.item.uid to it.item}
         val ctx=host.context
         worker.post {
             val result=runCatching {
@@ -109,11 +111,15 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
                     runCatching{
                         val value=read(uid) ?: run{failures++;return@runCatching null}
                         val info=pm.getApplicationInfo(pkg,0)
-                        val icon=pm.getApplicationIcon(info)
-                        val size=dp(36f).toInt().coerceIn(24,128)
-                        val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
-                        icon.setBounds(0,0,size,size);icon.draw(Canvas(bmp))
-                        Item(uid,pm.getApplicationLabel(info).toString(),bmp,value)
+                        val label=pm.getApplicationLabel(info).toString()
+                        val cached=existingItems[uid]?.takeIf{it.name==label}
+                        if(cached!=null)Item(uid,label,cached.icon,value)else{
+                            val icon=pm.getApplicationIcon(info)
+                            val size=dp(36f).toInt().coerceIn(24,128)
+                            val bmp=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+                            icon.setBounds(0,0,size,size);icon.draw(Canvas(bmp))
+                            Item(uid,label,bmp,value)
+                        }
                     }.getOrNull()
                 }
                 Pair(list,if(failures>0 && list.isEmpty())"App volume unavailable on this firmware" else "No playing or selected apps")
@@ -126,7 +132,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
                 val old=rows.associateBy{it.item.uid}
                 rows=items.map{item->
                     val existing=old[item.uid]
-                    if(existing!=null){
+                    if(existing!=null && existing.item.name==item.name){
                         val next=item.value/100f
                         val delta=next-existing.target
                         if(abs(delta)>.001f){
@@ -146,7 +152,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
         if(row.lastSent==value)return
         row.lastSent=value
         val uid=row.item.uid
-        val writeToken=++generation;pending=false
+        val writeToken=++row.writeSerial;generation++;pending=false
         worker.post {
             val ok=runCatching{checkNotNull(setter).invoke(audio,uid,value);true}.getOrDefault(false)
             // Confirm the applied gain even if the vendor setter returns normally.
@@ -154,7 +160,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
             val actual=read(uid)
             if(!ok || (actual!=null && actual!=value)){
                 ui.post{
-                    if(!disposed && writeToken==generation && row in rows && row.lastSent==value){
+                    if(!disposed && writeToken==row.writeSerial && row in rows && row.lastSent==value){
                         status="Volume change rejected"
                         val restored=actual ?: (row.level*100f).roundToInt().coerceIn(0,100)
                         row.target=restored/100f;row.lastSent=restored;start();host.invalidate()
@@ -163,10 +169,10 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
             }
         }
     }
-    private fun start(){if(!running && !disposed){running=true;lastFrame=0L;host.postOnAnimation(step)}}
+    private fun start(){if(!running && !disposed && visible){running=true;lastFrame=0L;host.postOnAnimation(step)}}
     private val step=object:Runnable{
         override fun run(){
-            if(disposed){running=false;return}
+            if(disposed || !visible){running=false;return}
             val now=System.nanoTime()
             val dt=if(lastFrame==0L)1f/120f else ((now-lastFrame)/1e9f).coerceIn(.004f,.06f)
             lastFrame=now;var moving=false
@@ -258,6 +264,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
         row.target=value/100f;send(row,value);start();host.invalidate()
     }
     fun touch(e:MotionEvent){
+        if(disposed || !visible || !enabled)return
         activity()
         when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{

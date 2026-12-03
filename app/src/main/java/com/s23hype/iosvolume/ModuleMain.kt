@@ -734,8 +734,15 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private var mixerOriginalFlags: Int? = null
     private val mixerTimeout=Runnable { closeMixer() }
     private var ownDismissAfterMixer=false
-    private val finishDismiss=Runnable {
-        if(!closed && mixer==null && dialog.isShowing) runCatching { dialog.dismiss() }
+    private var exitDeadline=0L
+    private val finishDismiss=object:Runnable{
+        override fun run(){
+            if(closed || !closing || mixer!=null || !dialog.isShowing)return
+            if(capsule?.exitSettled()==false && SystemClock.uptimeMillis()<exitDeadline){
+                main.postDelayed(this,32L);return
+            }
+            runCatching{dialog.dismiss()}
+        }
     }
     private val postMixerDismiss=Runnable { advanceHudTimeout() }
     private fun advanceHudTimeout() {
@@ -1606,7 +1613,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         main.removeCallbacks(finishDismiss)
         val base=if(settings.horizontalBar && !settings.portraitLandscape && capsule?.isCompact()!=true)400L else 650L
         val delay=if(settings.customMotion)(base/settings.motionFactor(settings.closeSpeed)*1.35f).toLong().coerceIn(400L,1800L)else base
-        main.postDelayed(finishDismiss,delay)
+        exitDeadline=SystemClock.uptimeMillis()+delay+350L
+        main.postDelayed(finishDismiss,if(settings.customMotion)minOf(delay,180L)else base)
     }
     fun close(fromStop:Boolean=false) {
         if (closed) return
@@ -1627,12 +1635,12 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         detachTouchRegion();lastGlassFrame=null;lastBlurFrame=null
         capsule?.dispose(); capsule?.let { decor?.removeView(it) }; capsule = null
         originals.forEach { (v, state) -> v.alpha = state.alpha; v.visibility = state.visibility }; originals.clear()
-        if (installed) {
+        if (installed && (!installedLocked || committed)) {
             runCatching { if (installed) { window?.setBackgroundDrawable(oldBackground); decor?.background = oldBackground; decor?.foreground = oldForeground; decor?.elevation = oldElevation; decor?.translationZ = oldTranslationZ; decor?.outlineProvider = oldOutline; decor?.clipToOutline = oldClipToOutline; oldBlurRadius?.let { window?.setBackgroundBlurRadius(it) }; oldPadding?.let { decor?.setPadding(it[0],it[1],it[2],it[3]) } } }
             runCatching {
                 oldBlurRadius?.let { window?.setBackgroundBlurRadius(it) }
                 oldPadding?.let { decor?.setPadding(it[0],it[1],it[2],it[3]) }
-                savedNativeTransform?.let { a -> decor?.let { r -> r.translationX=a[0]; r.translationY=a[1]; r.scaleX=a[2]; r.scaleY=a[3]; r.alpha=a[4] } }
+                if(!installedLocked)savedNativeTransform?.let { a -> decor?.let { r -> r.translationX=a[0]; r.translationY=a[1]; r.scaleX=a[2]; r.scaleY=a[3]; r.alpha=a[4] } }
                 if(!installedLocked)oldAttrs?.let { window?.attributes = it }
             }
             decor?.requestLayout(); decor?.invalidate()
