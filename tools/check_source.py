@@ -327,9 +327,9 @@ print('PASS: independent feature profiles, neutral optics and opt-in HUD feature
 import xml.etree.ElementTree as ET
 world=(src/'WorldwideUiText.kt').read_text()
 old_text=(src/'ExtraUiText.kt').read_text()
-old_tags=re.findall(r'"([\\w-]+)" to "[^"\\n]+"',old_text.split('private val defaultMaterials')[0])
-new_tags=re.findall(r'"([\\w-]+)" to "[^"\\n]+"',world.split('private val keys')[0])
-world_rows=re.findall(r'^\\s*"([\\w-]+)" to "([^"\\n]*)"\\.split\\(\\'\\|\\'\\)',world,re.M)
+old_tags=re.findall(r'"([\w-]+)" to "[^"\n]+"',old_text.split('private val defaultMaterials')[0])
+new_tags=re.findall(r'"([\w-]+)" to "[^"\n]+"',world.split('private val keys')[0])
+world_rows=re.findall(r'^\s*"([\w-]+)" to "([^"\n]*)"\.split\(\'\|\'\)',world,re.M)
 assert len(old_tags)==23 and len(new_tags)==28 and len(set(old_tags+new_tags))==51
 assert len(world_rows)==28 and {tag for tag,_ in world_rows}==set(new_tags)
 assert all(len(value.split('|'))==24 and all(value.split('|')) for _,value in world_rows)
