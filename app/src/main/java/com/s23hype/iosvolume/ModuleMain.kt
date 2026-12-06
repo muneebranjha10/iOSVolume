@@ -1384,6 +1384,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                             if(kotlin.math.abs(actual[0]-captureX)>px(8f) || kotlin.math.abs(actual[1]-captureY)>px(8f)) { main.postDelayed(tick,48L);return@post }
                             val source = if (cropped) r else bounds
                             val sx=bitmap.width.toFloat()/source.width(); val sy=bitmap.height.toFloat()/source.height()
+                            if(landscapeHud && !hasBackdrop)Log.i("iOSVolume","Landscape capture accepted: sharp="+bitmap.width+"x"+bitmap.height+
+                                "; soft="+(blurred?.width ?: 0)+"x"+(blurred?.height ?: 0)+"; crop="+source.toShortString())
                             lastGlassFrame=bitmap;lastBlurFrame=blurred;lastGlassCrop=Rect(source);lastGlassX=sx;lastGlassY=sy
                             val mv=mixer
                             // A failed blur pass must not silently freeze the sharp optical frame.

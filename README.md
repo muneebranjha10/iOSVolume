@@ -1,4 +1,4 @@
-# iOSVolume — 1.1.5
+# iOSVolume — 1.1.6
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -98,3 +98,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.1.5: Reference mode keeps the speaker, numerical level and audio-output button permanent; removes the external label and decoration switches. Exact animated progress determines the inner lens width, without stretch extending the fill beyond its level. GlassBoard's full shader now incorporates the supplied GlassLayer 1.3.0 APK's circle-map optical displacement and seven-sample spectral channel mixing (adapted to existing sharp/soft backdrop input). Expanded capture margin provides neighboring scene pixels for leading-edge refraction. Original landscape height and spring curves preserved. Runtime logs report the actual renderer status; device-specific GPU and visual validation still required. No APK code or root daemon is executed or bundled.
+
+
+1.1.6: ReferenceVolumeLens is a compact primary AGSL lens using the supplied GlassLayer circle-map and seven spectral samples with GlassBoard sharp/soft frost and wet-rim blending. Broader shoulder displacement samples real neighboring backdrop pixels; refraction remains active at rest and is clipped to the exact animated fill. The previous full and pill shaders are retained as fallbacks. Logs distinguish real HUD primary shader, fallback, missing capture, compatibility mode and software canvas. First valid capture logs texture dimensions only, not image data. Existing height, animation, permanent icons and lock-screen capture restrictions preserved. Requires real-device validation.

@@ -235,3 +235,11 @@ assert 'if(geometry.route.contains(e.x,e.y))' in capsule
 for level in [0,.01,.25,.50,.60,.75,1]:
     assert 0<=160*level<=160
 print('PASS: hybrid source optics, bounded progress lens, permanent reference controls')
+
+reference=(src/'ReferenceVolumeLens.kt').read_text()
+assert 'float circleMap(float x)' in reference and 'float3 spectral(' in reference
+assert 'float2 q = coord+shift' in reference and 'sharp.eval(q+split)' in reference
+assert 'referenceLens.draw(' in land and 'val optical=primary || imported' in land
+assert 'if(liveHud && opticalStatus!=lastReportedStatus)' in land
+assert 'liveHud=!previewBackdrop' in capsule and 'Landscape capture accepted:' in module
+print('PASS: primary reference optics, capture status and explicit fallback diagnostics')

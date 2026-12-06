@@ -37,6 +37,7 @@ internal object LandscapeGlassGeometry {
 internal class LandscapeGlassRenderer(private val density:Float){
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val text=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply{typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL);isSubpixelText=true}
+    private val referenceLens=ReferenceVolumeLens(density)
     private val fullLens=LandscapeFullGlass(density)
     private val glassFill=GlassBoardPillOptics(density)
     private val fallbackLens=LiquidMaterial(density)
@@ -93,7 +94,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
         c.restoreToCount(layer)
     }
     fun draw(c:Canvas,slot:RectF,level:Float,target:Float,reveal:Float,stretch:Float,velocity:Float,
-             blurred:Shader?,sharp:Shader?,glyph:AudioGlyph,pressed:Boolean,engaged:Float=0f,exiting:Boolean=false):LandscapeGlassGeometry.Layout{
+             blurred:Shader?,sharp:Shader?,glyph:AudioGlyph,pressed:Boolean,engaged:Float=0f,exiting:Boolean=false,liveHud:Boolean=false):LandscapeGlassGeometry.Layout{
         val vis=reveal.coerceIn(0f,1f)
         val geo=LandscapeGlassGeometry.layout(slot,vis,true,false,level,stretch*cfg.motionFactor(cfg.stretchAmount),engaged,cfg.landscapePositionX,cfg.landscapeY,exiting,cfg.compactSize)
         if(vis<.003f)return geo
@@ -125,13 +126,15 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 val opticalSource=source
                 val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
                 val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
-                val imported=cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val primary=cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                    referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.32f*intensity)
+                val imported=!primary && cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
                     fullLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.17f*intensity)
-                val pillFallback=!imported && cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val pillFallback=!primary && !imported && cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
                     glassFill.draw(c,inner,opticalSource,softSource,vis,.72f,1f,1f,.48f,reflection*.88f,morphEnergy,tint,lensMode=1f,flow=flow)
-                val optical=imported || pillFallback || (cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val optical=primary || imported || pillFallback || (cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
                     fallbackLens.draw(c,paint,inner,rr,opticalSource,(vis*255).toInt(),0x30282828,volumeOptics=true,heavy=true,softSource=softSource))
-                opticalStatus=when{cfg.safeGlass->"Compatibility mode";!cfg.landscapeLiquidFill->"Liquid fill disabled";source==null && cfg.landscapeLiveBlur->"Waiting for backdrop";imported->"Live blur + full GlassBoard lens";optical->"Alternate optical lens";else->"Translucent fallback"}
+                opticalStatus=when{cfg.safeGlass->"Compatibility mode (refraction bypassed)";!cfg.landscapeLiquidFill->"Liquid fill disabled";!cfg.landscapeLiveBlur->"Live blur disabled";source==null->"Waiting for sharp + blurred backdrop";primary->"Primary GPU refraction drawn";imported->"Full GlassBoard fallback: "+referenceLens.status;optical->"Alternate optical fallback: "+referenceLens.status;else->"No GPU lens: "+referenceLens.status}
                 if(!optical && bg!=null){paint.color=Color.WHITE;paint.alpha=(vis*230).toInt();paint.shader=bg;c.drawRoundRect(inner,rr,rr,paint);paint.shader=null}
                 if(!optical){paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)}
                 if(!optical && bg!=null && cfg.landscapeLiquidFill && reflection>0f){
@@ -176,9 +179,10 @@ internal class LandscapeGlassRenderer(private val density:Float){
             paint.style=Paint.Style.FILL;path.reset();path.moveTo(0f,0f);path.lineTo(-5.4f,9.4f);path.lineTo(5.4f,9.4f);path.close();c.drawPath(path,paint)
             c.restoreToCount(save)
         }
-        if(opticalStatus!=lastReportedStatus){
+        if(liveHud && opticalStatus!=lastReportedStatus){
             lastReportedStatus=opticalStatus
-            android.util.Log.i("iOSVolume","Landscape optics: "+opticalStatus)
+            android.util.Log.i("iOSVolume","Landscape optics: "+opticalStatus+
+                "; hw="+c.isHardwareAccelerated+"; sharp="+(sharp!=null)+"; soft="+(blurred!=null))
         }
         return geo
     }

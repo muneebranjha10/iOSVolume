@@ -550,7 +550,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             matrix.setScale(1f/scale,1f/scaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());rawShader?.setLocalMatrix(matrix)
             matrix.setScale(1f/blurScaleX,1f/blurScaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());backgroundShader?.setLocalMatrix(matrix);backdropDirty=false
         }
-        val geometry=landscapeGlass.draw(c,RectF(0f,0f,width.toFloat(),height.toFloat()),level,target,shown,stretch,velocity,backgroundShader,rawShader,audioGlyph,routePressed,holdSqueeze,showTarget==0f)
+        val geometry=landscapeGlass.draw(c,RectF(0f,0f,width.toFloat(),height.toFloat()),level,target,shown,stretch,velocity,backgroundShader,rawShader,audioGlyph,routePressed,holdSqueeze,showTarget==0f,liveHud=!previewBackdrop)
         shape.set(geometry.track);lastShape.set(shape)
     }
     private fun handleLandscapeGlass(e:MotionEvent):Boolean{
