@@ -36,3 +36,26 @@ internal object ClassicLandscapeGeometry {
         out.set(cx-length*.5f,cy-thickness*.5f,cx+length*.5f,cy+thickness*.5f)
     }
 }
+
+/** The normal horizontal capsule geometry, also used by the reference glass HUD. */
+internal object HorizontalHudMotion {
+    private fun mix(a:Float,b:Float,t:Float)=a+(b-a)*t
+    fun shape(out:RectF,d:Float,slotWidth:Float,slotHeight:Float,progress:Float,expansion:Float,vis:Float,elastic:Float,hold:Float,anchorX:Float,anchorY:Float,exiting:Boolean,compact:Boolean){
+        fun px(v:Float)=v*d
+        val thinHeight=8f-2.6f*abs(elastic).coerceIn(0f,1f)
+        val fullWidth=if(compact)156f else 170f
+        val baseW=px(mix(if(compact)118f+18f*progress else 124f+20f*progress,fullWidth,expansion))
+        val baseH=px(mix(thinHeight,if(compact)52f else 58f,expansion)-1.4f*abs(elastic)*expansion)
+        val strength=mix(1.65f,1f,expansion)
+        val w=baseW*mix(if(exiting).42f else .70f,1f,vis)
+        val h=baseH*mix(if(exiting).46f else .78f,1f,vis)*(1f-.08f*hold.coerceIn(0f,1f))
+        val rest=slotWidth/2f-(px(fullWidth)-baseW)/2f
+        val travel=if(exiting)vis*vis*(3f-2f*vis) else vis
+        val startX=if(anchorX<.25f)-w/2f else if(anchorX>.75f)slotWidth+w/2f else rest
+        val cx=mix(startX,rest,travel)
+        val cy=ClassicLandscapeGeometry.edgeCenter(slotHeight,h,expansion,anchorY,d)
+        val left=(cx-w/2f-px(10f)*strength*max(-elastic,0f)*vis).coerceAtLeast(if(vis>.99f)0f else -slotWidth)
+        val right=(cx+w/2f+px(10f)*strength*max(elastic,0f)*vis).coerceAtMost(if(vis>.99f)slotWidth else slotWidth*2f)
+        out.set(left,cy-h/2f,right,cy+h/2f)
+    }
+}

@@ -1365,7 +1365,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                         if (closed || id != serial || !pending) {if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();return@post}
                         pending = false;main.removeCallbacks(captureTimeout)
                         if(captureBlocked() || installedLocked){if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();if(!installedLocked && !locked() && !closed && !closing)main.postDelayed(tick,150L);return@post}
-                        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2) {if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();retry();return@post}
+                        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2 ||
+                            (landscapeHud && needsBlur && (blurred==null || blurred===bitmap))) {
+                            if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();retry();return@post
+                        }
                         try {
                             if (!dialog.isShowing) { close(); return@post }
                             if (!(if(mixer!=null) mixerAllowed() else mediaOnly() || SystemClock.uptimeMillis()<mixerGraceUntil)) { main.postDelayed(tick,100L); return@post }

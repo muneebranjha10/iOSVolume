@@ -64,7 +64,11 @@ internal class SoftBackdropBlur {
             val canvas = Canvas(small)
             blurSrcRect.set(0, 0, sharp.width, sharp.height)
             blurDstRect.set(0, 0, sw, sh)
-            canvas.drawBitmap(sharp, blurSrcRect, blurDstRect, blurScalePaint)
+            // ScreenCapture.asBitmap() can be GPU-backed; a software Canvas cannot draw it.
+            val readable=if(sharp.config==Bitmap.Config.HARDWARE)sharp.copy(Bitmap.Config.ARGB_8888,false)
+                ?: error("Cannot read captured backdrop") else sharp
+            try{canvas.drawBitmap(readable, blurSrcRect, blurDstRect, blurScalePaint)}
+            finally{if(readable!==sharp)readable.recycle()}
 
             val effDiv = (boardWidthPx.coerceAtLeast(sw).toFloat() / sw.toFloat()).coerceAtLeast(2f)
             val targetSigmaFull = blurRadiusPx * 0.56

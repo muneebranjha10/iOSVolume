@@ -1,4 +1,4 @@
-# iOSVolume — 1.1.3
+# iOSVolume — 1.1.4
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -92,3 +92,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.1.3: Compact reference landscape HUD (3.47:1 track, capped at 48dp high, approximately 166.5dp wide), independent optional decorations and Clean/Photo presets. One-time migration hides landscape label, route button, speaker and number; existing other preferences remain unchanged. Actual GlassBoard lens sampling now bends and magnifies live scene pixels around the moving cap, with signed drag warp and continuous contact energy; outer shell samples the frosted texture with restrained highlights. Compact frame readiness and layout changes updated to match geometry. No claim of exact photo matching or device verification.
+
+
+1.1.4: Two-stage landscape glass rendering: fully sampled frosted outer track and persistent full GlassBoard optical fill. Convert hardware-backed captures before CPU blur, retain the previous valid frame if blur fails, and never substitute raw pixels for the frosted track. Port the supplied FULL_LIQUID_GLASS_AGSL with mapped coordinates and continuous meniscus refraction. Share normal landscape geometry and spring curves (58dp full, 52dp compact; 80dp slot). No new capture permission or root daemon; secure/locked capture restrictions remain. Device shader and live capture verification still required.

@@ -77,7 +77,8 @@ print('PASS: native lock-window layout and capture guards present')
 assert 'if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()' in module
 geometry = (src / 'ClassicLandscapeGeometry.kt').read_text()
 assert 'mix(.75f,8f,expansion.coerceIn(0f,1f))' in geometry
-assert 'ClassicLandscapeGeometry.edgeCenter(height.toFloat(),h,expansion,horizontalVerticalAnchor,d)' in capsule
+assert 'HorizontalHudMotion.shape(shape,d,width.toFloat(),height.toFloat()' in capsule
+assert 'ClassicLandscapeGeometry.edgeCenter(slotHeight,h,expansion,anchorY,d)' in geometry
 print('PASS: landscape physical edge and shared geometry guards present')
 
 # Portrait mode is opt-in and uses its own position without overwriting landscape.
@@ -176,25 +177,25 @@ print('PASS: optional landscape-only glass profile, shared renderer, route actio
 
 assert 'if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur){main.postDelayed(tick,150L);return}' in module
 assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true).forDisplay(true)' in activity
-# Check compact reference proportions and all decoration combinations, in dp.
+# Same dimensions as normal landscape, with extra space only for enabled decorations.
 for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(960,320),(300,250)]:
     for route in [False,True]:
         for label in [False,True]:
-            design=365+110*route+108*label
-            unit=min(48/96,screen_w*.92/design,screen_h*.90/116)
-            sw=round(design*unit);sh=round(116*unit)
-            u=min(sw/design,sh/116)
-            assert 96*u<=48 and 333*u<=166.5
-            assert (16+108*label+333+(14+96)*route)*u<=sw
-            assert 96*u<=sh
-print('PASS: compact reference track and all decoration layouts fit representative displays')
+            design=204+72*route+68*label
+            unit=min(1,screen_w*.96/design,screen_h*.96/80)
+            sw=round(design*unit);sh=round(80*unit)
+            u=min(sw/design,sh/80)
+            assert 58*u<=58 and 170*u<=170
+            assert (68*label+187+66*route)*u<=sw
+            assert 58*u<=sh
+print('PASS: shared normal landscape dimensions and optional decorations')
 
 # Verify the supplied GlassBoard shader is actually used for each landscape surface.
 board=(src / 'GlassBoardPillOptics.kt').read_text()
 land=(src / 'LandscapeGlassRenderer.kt').read_text()
 assert 'PILL_LIQUID_GLASS_AGSL' in board and 'domeSlope' in board and 'lensArc' in board and 'uMorphEnergy' in board
-for name in ['glassTrack','glassFill','glassRoute']:
-    assert name+'.draw(' in land
+assert 'frostedTrack(c,bar,bg' in land and 'frostedTrack(c,route,bg' in land
+assert 'fullLens.draw(' in land and 'glassFill.draw(' in land
 assert 'landscapeBlur.createFastSoftBackdrop' in module
 assert 'maxelse' not in mixer
 assert 'landscapeShowSpeaker' in land and 'landscapeShowNumber' in land
@@ -214,3 +215,12 @@ assert 'capWeight' in board and 'uLensMode' in board and 'uFlow' in board
 assert 'lensMode=1f,flow=flow' in land and 'holdTarget=1f;hasDragged=false' in capsule
 assert 'if(!installedLocked && settings.exactLandscapeMode)' in module
 print('PASS: compact HUD migration, actual moving-lens sampling and compact handoff')
+
+full=(src/'LandscapeFullGlass.kt').read_text()
+blur_source=(src/'SoftBackdropBlur.kt').read_text()
+assert 'FULL_LIQUID_GLASS_AGSL' in full and 'uLiquidAmount",1f' in full and 'capWarp' in full
+assert 'sharp.copy(Bitmap.Config.ARGB_8888,false)' in blur_source
+assert 'bg=if(cfg.landscapeLiveBlur)blurred else null' in land
+assert 'landscapeHud && needsBlur && (blurred==null || blurred===bitmap)' in module
+assert 'HorizontalHudMotion.shape(track' in land
+print('PASS: hardware capture conversion, true frosted track, persistent optical fill and shared motion')

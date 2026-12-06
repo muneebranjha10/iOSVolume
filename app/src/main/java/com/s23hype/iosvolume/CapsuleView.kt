@@ -408,15 +408,15 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val damp=palette.motionFactor(palette.springDamping)
             val heldTarget=if(palette.exactIosBar && temporaryExpansion)1f else 0f
             repeat(steps) {
-                val fillK=if(palette.exactLandscapeMode){if(dragging)380f else 210f} else if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
-                val fillD=if(palette.exactLandscapeMode){if(dragging)28f else 22f} else if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
+                val fillK=if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
+                val fillD=if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
                 velocity += ((target-level)*fillK*fillRate*fillRate - velocity*fillD*fillRate*damp)*dt; level += velocity*dt
                 if(level<0f || level>1f){level=level.coerceIn(0f,1f);velocity=0f}
                 val stiffness=if(palette.exactIosBar){if(compactMode)560f else 440f}else if(palette.fluidMotion){if(compactMode)470f else 390f}else if(compactMode)530f else 405f
                 val damping=if(palette.exactIosBar){if(compactMode)42f else 37f}else if(palette.fluidMotion){if(compactMode)40f else 35f}else if(compactMode)39f else 34f
                 shapeVelocity += ((expandTarget-expanded)*stiffness*shapeRate*shapeRate - shapeVelocity*damping*shapeRate*damp)*dt; expanded += shapeVelocity*dt
-                val revealK=if(palette.exactLandscapeMode)290f else if(palette.exactIosBar){if(showTarget==0f)520f else 430f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
-                val revealD=if(palette.exactLandscapeMode)27f else if(palette.exactIosBar){if(showTarget==0f)43f else 36f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
+                val revealK=if(palette.exactIosBar){if(showTarget==0f)520f else 430f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
+                val revealD=if(palette.exactIosBar){if(showTarget==0f)43f else 36f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
                 showVelocity += ((showTarget-shown)*revealK*revealRate*revealRate - showVelocity*revealD*revealRate*damp)*dt; shown += showVelocity*dt
                 stretchVelocity += ((stretchTarget-stretch)*(if(palette.fluidMotion)270f else 330f)*stretchRate*stretchRate - stretchVelocity*(if(palette.fluidMotion)22f else 26f)*stretchRate*damp)*dt
                 stretch += stretchVelocity*dt
@@ -550,11 +550,11 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             matrix.setScale(1f/scale,1f/scaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());rawShader?.setLocalMatrix(matrix)
             matrix.setScale(1f/blurScaleX,1f/blurScaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());backgroundShader?.setLocalMatrix(matrix);backdropDirty=false
         }
-        val geometry=landscapeGlass.draw(c,RectF(0f,0f,width.toFloat(),height.toFloat()),level,target,shown,stretch,velocity,backgroundShader,rawShader,audioGlyph,routePressed,holdSqueeze)
+        val geometry=landscapeGlass.draw(c,RectF(0f,0f,width.toFloat(),height.toFloat()),level,target,shown,stretch,velocity,backgroundShader,rawShader,audioGlyph,routePressed,holdSqueeze,showTarget==0f)
         shape.set(geometry.track);lastShape.set(shape)
     }
     private fun handleLandscapeGlass(e:MotionEvent):Boolean{
-        val geometry=LandscapeGlassGeometry.layout(RectF(0f,0f,width.toFloat(),height.toFloat()),shown.coerceIn(0f,1f),palette.landscapeShowRouteButton,palette.landscapeShowLabel)
+        val geometry=LandscapeGlassGeometry.layout(RectF(0f,0f,width.toFloat(),height.toFloat()),shown.coerceIn(0f,1f),palette.landscapeShowRouteButton,palette.landscapeShowLabel,level,stretch*palette.motionFactor(palette.stretchAmount),holdSqueeze,horizontalAnchor,horizontalVerticalAnchor,showTarget==0f,palette.compactSize)
         if(e.actionMasked==MotionEvent.ACTION_DOWN){
             if(broken || showTarget==0f || shown<.12f)return false
             if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y)){
@@ -605,21 +605,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         // Same compact state and spring as the portrait rail, rotated into landscape.
         val expansion=expanded.coerceIn(0f,1f)
         val exiting=showTarget==0f
-        val thinHeight=8f-2.6f*abs(elastic).coerceIn(0f,1f)
-        val fullWidth=if(palette.compactSize)156f else 170f
-        val baseW=dp(lerp(if(palette.compactSize)118f+18f*progress else 124f+20f*progress,fullWidth,expansion))
-        val baseH=dp(lerp(thinHeight,if(palette.compactSize)52f else 58f,expansion)-1.4f*abs(elastic)*expansion)
-        val strength=lerp(1.65f,1f,expansion)
-        val w=baseW*lerp(if(exiting).42f else .70f,1f,vis)
-        val h=baseH*lerp(if(exiting).46f else .78f,1f,vis)*(1f-.08f*holdSqueeze.coerceIn(0f,1f))
-        val rest=width/2f-(dp(fullWidth)-baseW)/2f
-        val travel=if(exiting)vis*vis*(3f-2f*vis) else vis
-        val startX=if(horizontalAnchor<.25f)-w/2f else if(horizontalAnchor>.75f)width+w/2f else rest
-        val cx=lerp(startX,rest,travel)
-        val cy=ClassicLandscapeGeometry.edgeCenter(height.toFloat(),h,expansion,horizontalVerticalAnchor,d)
-        val left=(cx-w/2f-dp(10f)*strength*max(-elastic,0f)*vis).coerceAtLeast(if(vis>.99f)0f else -width.toFloat())
-        val right=(cx+w/2f+dp(10f)*strength*max(elastic,0f)*vis).coerceAtMost(if(vis>.99f)width.toFloat() else width*2f)
-        shape.set(left,cy-h/2f,right,cy+h/2f)
+        HorizontalHudMotion.shape(shape,d,width.toFloat(),height.toFloat(),progress,expansion,vis,elastic,holdSqueeze,horizontalAnchor,horizontalVerticalAnchor,exiting,palette.compactSize)
         if(palette.exactIosBar)ExactIosGeometry.shape(shape,d,width.toFloat(),height.toFloat(),true,rightSide,horizontalVerticalAnchor,expansion,exactHeld,vis,elastic)
         else if(palette.portraitLandscape)ClassicLandscapeGeometry.shape(shape,d,height.toFloat(),progress,expansion,vis,elastic,holdSqueeze,horizontalVerticalAnchor,palette.compactSize)
         displaceForPress(vis)
