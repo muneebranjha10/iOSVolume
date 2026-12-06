@@ -69,7 +69,7 @@ internal class GlassBoardPillOptics(private val density:Float) {
                 float energy = clamp(uMorphEnergy, 0.0, 1.0);
                 float minHalf = min(halfBox.x, halfBox.y);
                 float baseBevel = clamp(minHalf * 0.50, 3.5 * uDensity, 10.5 * uDensity);
-                float bevelW = mix(baseBevel, max(baseBevel, minHalf * 0.82), energy * 0.72);
+                float bevelW = mix(max(baseBevel,minHalf * 0.56), max(baseBevel, minHalf * 0.90), energy * 0.85);
                 float t = clamp(distIn / bevelW, 0.0, 1.0);
                 float band = 1.0 - t;
 
@@ -94,9 +94,9 @@ internal class GlassBoardPillOptics(private val density:Float) {
                 }
 
                 float frostMask = smoothstep(0.18, 0.78, t);
-                float softness = clamp(uBodySoftness, 0.0, 1.0) * (1.0 - 0.65 * energy);
+                float softness = clamp(uBodySoftness, 0.0, 1.0) * (1.0 - 0.25 * energy);
                 float3 col = (softness > 0.01)
-                    ? mix(sharpRgb, sampleSoft(boardPos), softness * frostMask * 0.72)
+                    ? mix(sharpRgb, sampleSoft(boardPos), softness * frostMask)
                     : sharpRgb;
 
                 float luma = dot(col, float3(0.2126, 0.7152, 0.0722));

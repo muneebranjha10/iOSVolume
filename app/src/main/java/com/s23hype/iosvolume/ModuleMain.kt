@@ -363,7 +363,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         return if(mixer!=null)settings.resolvedMixerTheme==2 || (settings.sliderTheme==2 && mixer?.isMorphing()==true) else settings.sliderTheme==2
     }
     private fun captureInterval():Long {
-        if(settings.batteryGlass || (settings.exactLandscapeMode && mixer==null))return 33L
+        if(settings.batteryGlass)return 33L
+        if(settings.exactLandscapeMode && mixer==null)return (captureCost*1.10f).toLong().coerceIn(16L,40L)
         val base=if(requestedRefresh>=110f)8L else 16L
         return if(clearOptics())maxOf(base,(captureCost*1.12f).toLong().coerceIn(8L,40L)) else base
     }
@@ -1238,7 +1239,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         // Horizontal HUD in either orientation is edge-anchored, not inset-anchored.
         // Keyguard continues using its native OEM window without attribute changes.
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
-        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(safeBounds(),density)
+        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY)
         if(settings.horizontalBar){
             val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
@@ -1268,7 +1269,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     }
     private fun capture() {
         if (closed || closing || restoringCapsule || pending || !committed) return
-        if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur)return
+        if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur){main.postDelayed(tick,150L);return}
         if(installedLocked)return
         if(captureBlocked()){if(!locked())main.postDelayed(tick,150L);return}
         // One capture at a time, paced by elapsed time instead of waiting 100 ms
@@ -1322,10 +1323,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             pending = true; val id = ++serial
             val sharp=optical && !appearance.batteryGlass && !appearance.safeGlass && !(appearance.liquidBlur && blurDp>0)
             val exactBlur=appearance.exactIosBar && !forMixer && !optical
-            val wanted=if(landscapeHud).72f else if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
+            val wanted=if(landscapeHud)1f else if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
             // Bounded ROI budget: avoid low-resolution capture for the small
             // HUD, without allocating unrestricted full-display buffers.
-            val pixelLimit=if(landscapeHud)420_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
+            val pixelLimit=if(landscapeHud)720_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
                 else if(optical){if(forMixer)360_000.0 else 125_000.0}else if(exactBlur)420_000.0 else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()
@@ -1353,7 +1354,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                             android.graphics.Bitmap.createBitmap(captured,l,t,w,h).also{if(it!==captured)captured.recycle()}
                         } else captured
                     }.getOrNull() else null
-                    val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(landscapeHud && needsBlur && bitmap!=null)landscapeBlur.createFastSoftBackdrop(bitmap,px(blurDp.toFloat()),r.width()) else if(needsBlur && bitmap!=null)runCatching{
+                    val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(landscapeHud && needsBlur && bitmap!=null)runCatching{landscapeBlur.createFastSoftBackdrop(bitmap,px(blurDp.toFloat()),r.width()) ?: mixerBlur.apply(bitmap,px(blurDp.toFloat())*scale)}.onFailure{Log.w("iOSVolume","Landscape blur failed",it)}.getOrNull() else if(needsBlur && bitmap!=null)runCatching{
                         // Keep the smaller blur texture at native size; the GPU maps
                         // it independently. Avoid allocating a second full-sized bitmap.
                         val ratio=((if(landscapeHud).48f else if(exactBlur).52f else .26f)/scale).coerceAtMost(1f)

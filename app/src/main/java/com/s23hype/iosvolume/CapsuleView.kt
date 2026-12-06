@@ -408,15 +408,15 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val damp=palette.motionFactor(palette.springDamping)
             val heldTarget=if(palette.exactIosBar && temporaryExpansion)1f else 0f
             repeat(steps) {
-                val fillK=if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
-                val fillD=if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
+                val fillK=if(palette.exactLandscapeMode)220f else if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
+                val fillD=if(palette.exactLandscapeMode)23f else if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
                 velocity += ((target-level)*fillK*fillRate*fillRate - velocity*fillD*fillRate*damp)*dt; level += velocity*dt
                 if(level<0f || level>1f){level=level.coerceIn(0f,1f);velocity=0f}
                 val stiffness=if(palette.exactIosBar){if(compactMode)560f else 440f}else if(palette.fluidMotion){if(compactMode)470f else 390f}else if(compactMode)530f else 405f
                 val damping=if(palette.exactIosBar){if(compactMode)42f else 37f}else if(palette.fluidMotion){if(compactMode)40f else 35f}else if(compactMode)39f else 34f
                 shapeVelocity += ((expandTarget-expanded)*stiffness*shapeRate*shapeRate - shapeVelocity*damping*shapeRate*damp)*dt; expanded += shapeVelocity*dt
-                val revealK=if(palette.exactIosBar){if(showTarget==0f)520f else 430f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
-                val revealD=if(palette.exactIosBar){if(showTarget==0f)43f else 36f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
+                val revealK=if(palette.exactLandscapeMode)290f else if(palette.exactIosBar){if(showTarget==0f)520f else 430f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
+                val revealD=if(palette.exactLandscapeMode)27f else if(palette.exactIosBar){if(showTarget==0f)43f else 36f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
                 showVelocity += ((showTarget-shown)*revealK*revealRate*revealRate - showVelocity*revealD*revealRate*damp)*dt; shown += showVelocity*dt
                 stretchVelocity += ((stretchTarget-stretch)*(if(palette.fluidMotion)270f else 330f)*stretchRate*stretchRate - stretchVelocity*(if(palette.fluidMotion)22f else 26f)*stretchRate*damp)*dt
                 stretch += stretchVelocity*dt

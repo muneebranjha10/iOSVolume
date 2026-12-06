@@ -7,18 +7,19 @@ import kotlin.math.*
  * Fit to available screen space rather than assuming a particular phone resolution. */
 internal object LandscapeGlassGeometry {
     data class Layout(val track:RectF,val route:RectF,val labelX:Float,val unit:Float)
-    fun slot(bounds:Rect,density:Float):Rect{
-        val w=(bounds.width()*.94f).roundToInt().coerceAtLeast(1)
-        val h=min(bounds.height()*.28f,bounds.width()*.165f).roundToInt().coerceAtLeast(1)
-        val left=bounds.centerX()-w/2;val top=bounds.centerY()-h/2
+    fun slot(bounds:Rect,density:Float,x:Float=.5f,y:Float=0f):Rect{
+        val w=(bounds.width()*.86f).roundToInt().coerceIn(1,bounds.width().coerceAtLeast(1))
+        val h=max(80f*density,min(bounds.height()*.28f,bounds.width()*.165f)).roundToInt().coerceIn(1,bounds.height().coerceAtLeast(1))
+        val left=bounds.left+((bounds.width()-w)*x.coerceIn(0f,1f)).roundToInt()
+        val top=bounds.top+((bounds.height()-h)*y.coerceIn(0f,1f)).roundToInt()
         return Rect(left,top,left+w,top+h)
     }
     fun layout(slot:RectF,reveal:Float,routeVisible:Boolean):Layout{
         val w=slot.width().coerceAtLeast(1f);val h=slot.height().coerceAtLeast(1f)
         val vis=reveal.coerceIn(0f,1f)
         val u=min(w/666f,h/116f)
-        val cy=slot.centerY()+12f*u*(1f-vis)
-        val trackW=333f*u*(.94f+.06f*vis);val trackH=96f*u*(.87f+.13f*vis)
+        val cy=slot.centerY()-24f*u*(1f-vis)
+        val trackW=333f*u*(.72f+.28f*vis);val trackH=96f*u*(.55f+.45f*vis)
         val cx=slot.left+w*(if(routeVisible).565f else .5f)
         val track=RectF(cx-trackW/2f,cy-trackH/2f,cx+trackW/2f,cy+trackH/2f)
         val gap=14f*u
@@ -35,6 +36,9 @@ internal class LandscapeGlassRenderer(private val density:Float){
     private val glassTrack=GlassBoardPillOptics(density)
     private val glassFill=GlassBoardPillOptics(density)
     private val glassRoute=GlassBoardPillOptics(density)
+    private val fallbackLens=LiquidMaterial(density)
+    var opticalStatus="Waiting for backdrop"
+        private set
     private val speaker=SpeakerGlyph()
     private val inner=RectF()
     private val rim=RectF()
@@ -42,7 +46,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
     private var cfg=VolumeSettings()
     fun configure(settings:VolumeSettings){
         cfg=settings
-
+        fallbackLens.configure(settings.copy(volumeTheme=2,bodyRefraction=false,refractionPercent=145,reflectionPercent=settings.landscapeReflectionStrength,liquidBlur=false))
     }
     private fun color(a:Float,r:Int,g:Int,b:Int)=Color.argb(a.roundToInt().coerceIn(0,255),r,g,b)
     private fun material(c:Canvas,box:RectF,source:Shader?,vis:Float,intensity:Float,pressed:Boolean=false){
@@ -78,29 +82,35 @@ internal class LandscapeGlassRenderer(private val density:Float){
         val reflection=(cfg.landscapeReflectionStrength/100f).coerceIn(0f,2f)
         val bg=if(cfg.landscapeLiveBlur)blurred ?: sharp else null
         val source=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
+        val sceneSource=source ?: LinearGradient(bar.left,bar.top,bar.right,bar.bottom,intArrayOf(0xff6d7783.toInt(),0xff282d35.toInt(),0xff4b505b.toInt()),null,Shader.TileMode.CLAMP)
+        val softSource=bg ?: sceneSource
         val tint=Color.rgb((42*intensity).roundToInt().coerceIn(0,255),(40*intensity).roundToInt().coerceIn(0,255),(40*intensity).roundToInt().coerceIn(0,255))
-        if(cfg.safeGlass || !glassTrack.draw(c,bar,source,bg,vis*.92f,1f,.70f,.70f,.40f,reflection*.70f,0f,tint))material(c,bar,bg,vis,intensity)
+        val trackOptical=!cfg.safeGlass && glassTrack.draw(c,bar,sceneSource,softSource,vis*.96f,1f,.78f,.85f,.48f,reflection*.85f,0f,tint)
+        if(!trackOptical)material(c,bar,bg,vis,intensity)
+        opticalStatus=when{cfg.safeGlass->"Compatibility mode";source==null && cfg.landscapeLiveBlur->"Waiting for backdrop";trackOptical->"GlassBoard shader active";else->"Optical fallback"}
         val inset=6f*u
         val usable=(bar.width()-2*inset).coerceAtLeast(1f)
         val progress=level.coerceIn(0f,1f)
-        val elastic=if(cfg.landscapeLiquidFill)(stretch*5f+velocity*1.6f).coerceIn(-8f,8f)*u else 0f
+        val elastic=if(cfg.landscapeLiquidFill)(stretch*15f+velocity*4f).coerceIn(-24f,24f)*u else 0f
         val fillWidth=(usable*progress+elastic*progress*(1f-progress)*4f).coerceIn(0f,usable)
         if(fillWidth>u*.5f){
-            inner.set(bar.left+inset,bar.top+inset,bar.left+inset+fillWidth,bar.bottom-inset)
+            val squeeze=if(cfg.landscapeLiquidFill)abs(stretch).coerceIn(0f,1f)*3.2f*u else 0f
+            inner.set(bar.left+inset,bar.top+inset+squeeze,bar.left+inset+fillWidth,bar.bottom-inset-squeeze)
             val rr=min(inner.height()/2f,inner.width()/2f)
             if(!inner.isEmpty){
                 val saved=c.save();path.reset();path.addRoundRect(inner,rr,rr,Path.Direction.CW);c.clipPath(path)
-                val opticalSource=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
-                val morphEnergy=if(cfg.landscapeLiquidFill)(abs(stretch)*.55f+abs(velocity)*.12f).coerceIn(0f,1f) else 0f
-                val optical=cfg.landscapeLiquidFill && !cfg.safeGlass && glassFill.draw(c,inner,opticalSource,bg,vis,.55f,.90f,.88f,.40f,reflection,morphEnergy,tint)
+                val opticalSource=sceneSource
+                val morphEnergy=if(cfg.landscapeLiquidFill)(abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
+                val optical=cfg.landscapeLiquidFill && !cfg.safeGlass && (glassFill.draw(c,inner,opticalSource,softSource,vis,.86f,1f,1f,.65f,reflection,morphEnergy,tint) ||
+                    fallbackLens.draw(c,paint,inner,rr,opticalSource,(vis*255).toInt(),0x30282828,volumeOptics=true,heavy=true,softSource=softSource))
                 if(!optical && bg!=null){paint.color=Color.WHITE;paint.alpha=(vis*230).toInt();paint.shader=bg;c.drawRoundRect(inner,rr,rr,paint);paint.shader=null}
                 if(!optical){paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)}
-                if(!optical && cfg.landscapeLiquidFill && reflection>0f){
-                    val glowX=inner.right-inner.height()*.26f
-                    val glowY=inner.top+inner.height()*.12f
+                if(cfg.landscapeLiquidFill && reflection>0f){
+                    val glowX=inner.right-inner.height()*(.20f+.15f*stretch.coerceIn(-1f,1f))
+                    val glowY=inner.top+inner.height()*.13f
                     paint.color=Color.WHITE;paint.alpha=(vis*min(1f,reflection)*225f).toInt()
                     paint.shader=RadialGradient(glowX,glowY,inner.height()*.62f,
-                        intArrayOf(0x8dd9f0ff.toInt(),0x326b9bbe,0x00000000),floatArrayOf(0f,.46f,1f),Shader.TileMode.CLAMP)
+                        intArrayOf(0xb9d9f0ff.toInt(),0x386b9bbe,0x00000000),floatArrayOf(0f,.46f,1f),Shader.TileMode.CLAMP)
                     c.drawRoundRect(inner,rr,rr,paint);paint.shader=null
                 }
                 c.restoreToCount(saved)
@@ -125,7 +135,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
         }
         if(cfg.landscapeShowRouteButton){
             val route=geo.route
-            if(cfg.safeGlass || !glassRoute.draw(c,route,source,bg,vis*.93f,1f,.70f,.70f,.40f,reflection*.7f,if(pressed).60f else 0f,tint))material(c,route,bg,vis,intensity,pressed)
+            if(cfg.safeGlass || !glassRoute.draw(c,route,sceneSource,softSource,vis*.96f,1f,.78f,.85f,.48f,reflection*.85f,if(pressed).60f else 0f,tint))material(c,route,bg,vis,intensity,pressed)
             val x=route.centerX();val y=route.centerY();val rr=route.height()*.23f
             paint.shader=null;paint.style=Paint.Style.FILL;paint.color=color(vis*(if(pressed)65f else 32f),255,255,255);c.drawCircle(x,y,rr,paint)
             // Clean concentric audio-output glyph, with a solid centered AirPlay-style wedge.

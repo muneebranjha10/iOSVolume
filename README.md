@@ -1,4 +1,4 @@
-# iOSVolume — 1.1.1
+# iOSVolume — 1.1.2
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -86,3 +86,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.1.1: GlassBoard v1.1-beta6 optical pill shader and three-pass soft backdrop blur ported from the supplied source into Exact Landscape Glass. The original curved bevel, chromatic dispersion, frosted body, vibrancy, specular rim and morph-energy equations are retained; sampling coordinates are adapted to the existing iOSVolume capture system. No root capture daemon or keyboard-specific drawable lifecycle is added. Independently hide route button, label, speaker icon or numerical level. Hide route button to recenter slider. Fixed prior mixer Kotlin syntax error. Device testing still required.
+
+
+1.1.2: Restore landscape X/Y positioning (top center when unset), stronger GlassBoard refraction with full soft-body blend, larger moving lens deformation, slower visible springs and reveal, adaptive capture cadence and higher sharp-capture budget. Animated synthetic preview background and interactive volume demo with optical status; real HUD test action requests native volume UI without changing volume. No capture of other apps in settings preview. Runtime capture and shader success depend on device; no secure-screen capture changes.

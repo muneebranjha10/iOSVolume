@@ -167,7 +167,7 @@ assert 'if(landscape && resolved.exactLandscapeMode)' in s
 assert 'settings.copy(exactLandscapeMode=checked)' in activity
 assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}' in capsule
 assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
-assert 'LandscapeGlassGeometry.slot(safeBounds(),density)' in module
+assert 'LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY)' in module
 assert 'if(locked())source.copy(exactLandscapeMode=false)' in module
 assert 'showSystemOutputSwitcher()' in module
 assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
@@ -179,7 +179,7 @@ assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode
 # Check that the reference geometry keeps the track and output circle inside
 # the centered slot at representative safe display sizes and orientations.
 for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(960,320)]:
-    sw=round(screen_w*.94);sh=round(min(screen_h*.28,screen_w*.165))
+    sw=round(screen_w*.86);sh=round(min(screen_h*.28,screen_w*.165))
     u=min(sw/666,sh/116)
     center=sw*.565
     assert center-333*u/2>0
@@ -197,3 +197,10 @@ assert 'landscapeBlur.createFastSoftBackdrop' in module
 assert 'maxelse' not in mixer
 assert 'landscapeShowSpeaker' in land and 'landscapeShowNumber' in land
 print('PASS: GlassBoard optical shader and independent landscape controls')
+
+assert 'landscapeX=if(resolved.landscapeX<0f).5f else resolved.landscapeX' in s
+assert 'landscapeX=.5f,landscapeY=.5f' not in s
+assert 'volumeDemo=true' in activity and 'scenePhase=t' in activity
+assert 'opticalStatus' in land and 'Test real volume HUD' in activity
+assert 'if(landscapeHud)1f' in module
+print('PASS: adjustable landscape placement and interactive optics preview')
