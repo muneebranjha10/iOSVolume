@@ -1,4 +1,4 @@
-# iOSVolume — 1.0.1
+# iOSVolume — 1.0.2
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -74,3 +74,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.0.1: AMOLED Liquid Glass settings redesign. True black app window, reflective dark-glass cards and buttons, shader-backed hero and segmented controls, custom menu glyphs, refreshed native switches and sliders, matching onboarding and color dialogs, and shorter navigation transitions. App-only visual changes; all volume preferences, SystemUI hooks, screen-capture policies and LSPosed scope are preserved. Glass is rendered from synthetic in-app gradients, not sampled screen content. Physical-device visual testing required.
+
+
+1.0.2: App Motion — unified non-consuming press and spring-release feedback for settings controls, cancellable forward/back page exit and entrance transitions, native activity transitions on Android 15+, and paired dialog window transitions for onboarding, color, language, app selection and license dialogs. System animation scale is respected. No changes to SystemUI hooks or persisted preferences. Device visual and interaction testing required.

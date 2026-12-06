@@ -48,7 +48,7 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         targetHeld=to;holdAnim?.cancel()
         if(!ValueAnimator.areAnimatorsEnabled()){held=to;invalidate();return}
         holdAnim=ValueAnimator.ofFloat(held,to).apply{
-            duration=if(to>0f)210L else 350L
+            duration=if(to>0f)120L else 300L
             interpolator=if(to>0f)PathInterpolator(.19f,.8f,.25f,1f) else android.view.animation.OvershootInterpolator(.9f)
             addUpdateListener{held=it.animatedValue as Float;invalidate()}
             start()

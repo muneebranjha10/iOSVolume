@@ -110,6 +110,9 @@ class MainActivity : Activity() {
     private val extraLabels=ArrayList<TextView>()
     private val extraSliders=ArrayList<SeekBar>()
     private var pageSerial=0
+    private var navigationSerial=0
+    private var pendingPage:Int?=null
+    private var exiting=false
     private lateinit var footer:View
     private val pageGroups=linkedMapOf<Int,MutableList<View>>()
     private var currentPage=0
@@ -280,7 +283,7 @@ class MainActivity : Activity() {
     }
     private fun colorLabel(color:Int):String=if(color==0)tr("Auto") else String.format(java.util.Locale.US,"#%06X",color and 0xffffff)
     private fun chooseColor(title:String,current:Int,defaultColor:Int,change:(Int)->Unit){
-        val dialog=android.app.Dialog(this)
+        val dialog=android.app.Dialog(this,R.style.GlassMotionDialog)
         val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(18));background=AmoledGlass.card(context,30f,true)}
         layout.addView(text(title,23f,Color.WHITE,true))
         layout.addView(text("Choose any color",12f,0xffa7b5ca.toInt()).apply{setPadding(0,dp(4),0,dp(14))})
@@ -315,7 +318,7 @@ class MainActivity : Activity() {
         val swatches=intArrayOf(0xfffafaf8.toInt(),0xff00b9d7.toInt(),0xff347bff.toInt(),0xffa66aff.toInt(),0xffed75bd.toInt(),0xff32c875.toInt(),0xffff9a35.toInt(),0xfff54852.toInt(),0xff111111.toInt())
         for(row in swatches.toList().chunked(5)){
             val line=LinearLayout(this).apply{gravity=Gravity.CENTER;orientation=LinearLayout.HORIZONTAL}
-            for(color in row){val swatch=View(this).apply{background=shape(color,50,0x55ffffff);contentDescription=colorLabel(color);isClickable=true;isFocusable=true;setOnClickListener{chosen=color;Color.colorToHSV(chosen,hsv);redraw();performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)}}
+            for(color in row){val swatch=View(this).apply{background=shape(color,50,0x55ffffff);contentDescription=colorLabel(color);isClickable=true;isFocusable=true;AppMotion.press(this,.88f);setOnClickListener{chosen=color;Color.colorToHSV(chosen,hsv);redraw();performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)}}
                 line.addView(swatch,LinearLayout.LayoutParams(0,dp(29),1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})}
             layout.addView(line,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         }
@@ -337,15 +340,13 @@ class MainActivity : Activity() {
         val scroll=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(layout)}
         dialog.setContentView(scroll);redraw();dialog.show()
         dialog.window?.apply{setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));setLayout((resources.displayMetrics.widthPixels-dp(32)).coerceAtMost(dp(430)),WindowManager.LayoutParams.WRAP_CONTENT);setDimAmount(.65f);setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)}
-        layout.alpha=0f;layout.scaleX=.94f;layout.scaleY=.94f;layout.translationY=dp(18).toFloat()
-        layout.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(290L).setInterpolator(PathInterpolator(.2f,.8f,.25f,1f)).start()
     }
     private fun pickApps(){
         val intent=android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
         val apps=packageManager.queryIntentActivities(intent,0).distinctBy{it.activityInfo.packageName}
             .filter{it.activityInfo.packageName!=packageName}.sortedBy{it.loadLabel(packageManager).toString().lowercase()}
         val selected=settings.appPackages.toMutableSet()
-        android.app.AlertDialog.Builder(this).setTitle(tr("Individual app volume"))
+        android.app.AlertDialog.Builder(this,R.style.GlassMotionAlertDialog).setTitle(tr("Individual app volume"))
             .setMultiChoiceItems(apps.map{it.loadLabel(packageManager).toString()}.toTypedArray(),BooleanArray(apps.size){apps[it].activityInfo.packageName in selected}){_,i,checked->
                 val pkg=apps[i].activityInfo.packageName
                 if(checked)selected.add(pkg)else selected.remove(pkg)
@@ -378,10 +379,7 @@ class MainActivity : Activity() {
             background=AmoledGlass.ripple(context,24f)
             isClickable=true;isFocusable=true;contentDescription="${tr(title)}, ${tr(subtitle)}"
             setOnClickListener{performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);showPage(page,true)}
-            setOnTouchListener{v,event->when(event.actionMasked){
-                MotionEvent.ACTION_DOWN->v.animate().scaleX(.975f).scaleY(.975f).setDuration(100).start()
-                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->v.animate().scaleX(1f).scaleY(1f).setDuration(250).setInterpolator(android.view.animation.OvershootInterpolator(.9f)).start()
-            };false}
+            AppMotion.press(this,.965f)
         }
         line.addView(GlassMenuIcon(this,page).apply{background=AmoledGlass.card(context,16f,true)},LinearLayout.LayoutParams(dp(48),dp(48)))
         val labels=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.START or Gravity.CENTER_VERTICAL;setPaddingRelative(dp(13),0,dp(8),0)}
@@ -391,6 +389,30 @@ class MainActivity : Activity() {
         return line
     }
     private fun showPage(page:Int,animate:Boolean){
+        if(exiting || isDestroyed)return
+        val target=page.coerceIn(0,pageNames.lastIndex)
+        if(pendingPage==target)return
+        val token=++navigationSerial
+        pendingPage=null
+        screenScroll.animate().cancel()
+        if(!animate || !AppMotion.enabled() || target==currentPage){
+            screenScroll.alpha=1f;screenScroll.translationX=0f;screenScroll.scaleX=1f;screenScroll.scaleY=1f
+            commitPage(target,animate && AppMotion.enabled());return
+        }
+        pendingPage=target
+        val direction=(if(target==0)1f else -1f)*(if(body.layoutDirection==View.LAYOUT_DIRECTION_RTL)-1f else 1f)
+        // The outgoing page is still visible until its short exit completes.
+        screenScroll.animate().alpha(0f).translationX(dp(20)*direction).scaleX(.985f).scaleY(.985f)
+            .setStartDelay(0L).setDuration(120L).setInterpolator(AppMotion.exitCurve)
+            .withEndAction{
+                if(token==navigationSerial && !isDestroyed && !exiting){
+                    pendingPage=null
+                    screenScroll.alpha=1f;screenScroll.translationX=0f;screenScroll.scaleX=1f;screenScroll.scaleY=1f
+                    commitPage(target,true)
+                }
+            }.start()
+    }
+    private fun commitPage(page:Int,animate:Boolean){
         val previous=currentPage
         currentPage=page.coerceIn(0,pageNames.lastIndex)
         val token=++pageSerial
@@ -405,16 +427,19 @@ class MainActivity : Activity() {
         if(currentPage!=6)motionSandbox.dispose() else resumeSandbox()
         if(currentPage!=1)opticsPreview.stopDemo()
         val entering=if(currentPage==0)listOf(hero)+ (0 until menu.childCount).map{menu.getChildAt(it)} else visible
-        val direction=if(currentPage==0 && previous!=0)-1f else 1f
+        val direction=(if(currentPage==0 && previous!=0)-1f else 1f)*(if(body.layoutDirection==View.LAYOUT_DIRECTION_RTL)-1f else 1f)
         for(v in entering){v.animate().cancel();v.alpha=1f;v.translationX=0f;v.translationY=0f;v.scaleX=1f;v.scaleY=1f}
+        if(animate && AppMotion.enabled()){
+            entering.forEach{v->v.alpha=0f;v.translationX=dp(24)*direction;v.translationY=dp(5).toFloat()}
+        }
         body.requestLayout()
         screenScroll.post{
             if(token!=pageSerial || isDestroyed)return@post
             screenScroll.scrollTo(0,0)
             if(animate && ValueAnimator.areAnimatorsEnabled()){
                 entering.forEachIndexed{i,v->
-                    v.alpha=0f;v.translationX=dp(16)*direction;v.translationY=dp(8).toFloat();v.scaleX=.985f;v.scaleY=.985f
-                    v.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay((i*24L).coerceAtMost(96L)).setDuration(300L).setInterpolator(PathInterpolator(.16f,.86f,.24f,1f)).start()
+                    v.alpha=0f;v.translationX=dp(24)*direction;v.translationY=dp(5).toFloat()
+                    v.animate().alpha(1f).translationX(0f).translationY(0f).setStartDelay((i*18L).coerceAtMost(72L)).setDuration(300L).setInterpolator(AppMotion.enterCurve).start()
                 }
                 pageTitle.animate().cancel();pageTitle.alpha=.35f;pageTitle.translationX=dp(8)*direction
                 pageTitle.animate().alpha(1f).translationX(0f).setDuration(330L).start()
@@ -427,14 +452,15 @@ class MainActivity : Activity() {
         setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         minHeight=0;minimumHeight=0;setPadding(dp(14),0,dp(14),0)
         background=AmoledGlass.ripple(context,18f,true)
-        setOnTouchListener{v,e->
-            when(e.actionMasked){MotionEvent.ACTION_DOWN->v.animate().scaleX(.96f).scaleY(.94f).setDuration(110L).start()
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->v.animate().scaleX(1f).scaleY(1f).setDuration(280L).setInterpolator(android.view.animation.OvershootInterpolator(.8f)).start()};false
-        }
+        AppMotion.press(this,.95f)
         setOnClickListener{performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);onClick()}
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        if(AppMotion.enabled()){
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN,R.anim.glass_activity_enter,R.anim.glass_activity_under)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE,R.anim.glass_activity_reveal,R.anim.glass_activity_exit)
+        }
         settings=VolumeSettings.local(this);themeBlend=settings.theme.toFloat()
         window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=Color.TRANSPARENT
         window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
@@ -458,12 +484,14 @@ class MainActivity : Activity() {
         }
         val toolbar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(8),dp(18),dp(10));setBackgroundColor(Color.BLACK)}
         backButton=MenuChevron(this,true).apply{contentDescription=tr("Back to menu");isClickable=true;isFocusable=true;background=AmoledGlass.ripple(context,22f,true);setOnClickListener{showPage(0,true)}}
+        AppMotion.press(backButton,.90f)
         toolbar.addView(backButton,LinearLayout.LayoutParams(dp(44),dp(44)))
         pageTitle=text("iOSVolume",23f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.025f;isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(dp(8),0,dp(8),0);setAutoSizeTextTypeUniformWithConfiguration(14,23,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
         toolbar.addView(pageTitle,LinearLayout.LayoutParams(0,dp(50),1f))
         toolbar.addView(text("文",18f,0xffd6e5ff.toInt(),true).apply{
             gravity=Gravity.CENTER;contentDescription=tr("Language");isClickable=true;isFocusable=true
             background=AmoledGlass.ripple(context,22f,true)
+            AppMotion.press(this,.90f)
             setOnClickListener{UiText.choose(this@MainActivity)}
         },LinearLayout.LayoutParams(dp(44),dp(44)))
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
@@ -471,7 +499,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.0.1  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.0.2  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -716,7 +744,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.0.1",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.0.2",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -733,7 +761,7 @@ class MainActivity : Activity() {
         behavior.removeView(cyan);colors.addView(cyan,LinearLayout.LayoutParams(-1,dp(48)))
         behavior.removeView(mediaDuringCalls);visibility.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
         behavior.removeView(callHint);visibility.addView(callHint,LinearLayout.LayoutParams(-1,-2))
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0)showPage(0,true)else finish()}
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0 || pendingPage!=null)showPage(0,true)else finish()}
         for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
             glassViews.add(choice)
         }
@@ -742,6 +770,7 @@ class MainActivity : Activity() {
             if(v is Switch){
                 v.minHeight=dp(54)
                 AmoledGlass.styleSwitch(v)
+                AppMotion.press(v,.985f)
                 v.layoutParams=v.layoutParams.apply{height=android.view.ViewGroup.LayoutParams.WRAP_CONTENT}
                 v.setPaddingRelative(v.paddingStart,dp(9),v.paddingEnd,dp(9))
             }
@@ -762,17 +791,25 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState:Bundle){outState.putInt("menu_page",currentPage);outState.putBoolean("preview_landscape",previewLandscape);super.onSaveInstanceState(outState)}
     private fun showLicenses(){
         val credits=runCatching{assets.open("licenses/credits.txt").bufferedReader().use{it.readText()}}.getOrDefault("See the source repository for licenses.")
-        android.app.AlertDialog.Builder(this).setTitle(tr("Open source licenses")).setMessage(credits).setPositiveButton(tr("Close"),null)
+        android.app.AlertDialog.Builder(this,R.style.GlassMotionAlertDialog).setTitle(tr("Open source licenses")).setMessage(credits).setPositiveButton(tr("Close"),null)
             .setNeutralButton("GPLv3"){_,_->licenseText("GPLv3","licenses/gpl-3.0.txt")}
             .setNegativeButton(tr("Apache 2.0")){_,_->licenseText("Apache 2.0","licenses/android_liquid_glass_apache.txt")}.show()
     }
     private fun licenseText(title:String,path:String){
         val content=runCatching{assets.open(path).bufferedReader().use{it.readText()}}.getOrDefault("See the source repository.")
-        android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content).setPositiveButton(tr("Close"),null).show()
+        android.app.AlertDialog.Builder(this,R.style.GlassMotionAlertDialog).setTitle(title).setMessage(content).setPositiveButton(tr("Close"),null).show()
+    }
+    override fun finish(){
+        if(exiting)return
+        exiting=true;navigationSerial++;pendingPage=null
+        if(::screenScroll.isInitialized)screenScroll.animate().cancel()
+        super.finish()
     }
     override fun onResume(){super.onResume();resumeSandbox()}
     override fun onPause(){if(::motionSandbox.isInitialized)motionSandbox.dispose();flushSettings();if(::atmosphere.isInitialized)atmosphere.pauseMotion();if(::preview.isInitialized)preview.stopDemo();if(::opticsPreview.isInitialized)opticsPreview.stopDemo();super.onPause()}
     override fun onDestroy(){
+        navigationSerial++;pendingPage=null
+        if(::screenScroll.isInitialized)screenScroll.animate().cancel()
         if(::motionSandbox.isInitialized)motionSandbox.dispose()
         sandboxBackdrop=null;sandboxBlurred=null
         flushSettings();welcome?.dismiss();welcome=null
@@ -811,6 +848,7 @@ private class GlassChoice(context:Context,labels:List<String>,private val change
                 text=UiText.tr(context,label);textSize=13f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);includeFontPadding=false;maxLines=2;setPadding((3*d).toInt(),0,(3*d).toInt(),0);setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                 typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
                 isClickable=true;isFocusable=true
+                AppMotion.press(this,.91f)
                 setOnClickListener{performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);changed(i)}
             }
             addView(button,LayoutParams(0,-1,1f))
@@ -825,7 +863,7 @@ private class GlassChoice(context:Context,labels:List<String>,private val change
         animator?.cancel()
         if(!animate || !ValueAnimator.areAnimatorsEnabled()){position=next.toFloat();invalidate();return}
         animator=ValueAnimator.ofFloat(position,next.toFloat()).apply{
-            duration=340;interpolator=PathInterpolator(.20f,.75f,.25f,1f)
+            duration=320;interpolator=AppMotion.enterCurve
             addUpdateListener{position=it.animatedValue as Float;invalidate()};start()
         }
     }

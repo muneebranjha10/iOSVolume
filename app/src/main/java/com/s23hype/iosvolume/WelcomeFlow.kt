@@ -49,12 +49,13 @@ internal class WelcomeFlow(private val activity:Activity){
         text=UiText.tr(activity,title);isAllCaps=false;textSize=14f;setTextColor(Color.WHITE)
         minHeight=0;minimumHeight=0
         background=AmoledGlass.ripple(context,20f,primary)
+        AppMotion.press(this,.95f)
         setOnClickListener{performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);click()}
     }
     private fun page(kind:Int,title:String,description:String,required:Boolean,build:(LinearLayout)->Unit){
         dismiss()
         if(activity.isFinishing || activity.isDestroyed)return
-        val d=Dialog(activity)
+        val d=Dialog(activity,R.style.GlassMotionDialog)
         val shell=LinearLayout(activity).apply{
             orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL
             setPadding(dp(18),dp(16),dp(18),dp(18))
@@ -73,12 +74,10 @@ internal class WelcomeFlow(private val activity:Activity){
             setLayout((activity.resources.displayMetrics.widthPixels-dp(34)).coerceAtMost(dp(420)),WindowManager.LayoutParams.WRAP_CONTENT)
         }
         dialog=d
-        shell.alpha=0f;shell.scaleX=.91f;shell.scaleY=.91f;shell.translationY=dp(12).toFloat()
-        shell.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(430L)
-            .setInterpolator(PathInterpolator(.20f,.75f,.25f,1f)).start()
+        // Window animation handles both entrance and dismissal without delaying consent actions.
     }
     private fun privacy(review:Boolean){
-        page(1,"Privacy & data","iOSVolume 1.0.1",!review){box->
+        page(1,"Privacy & data","iOSVolume 1.0.2",!review){box->
             box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
             val info=label("• Appearance settings and selected app identifiers are stored on your device.\n\n• SystemUI samples the visible screen in memory for live blur and glass. The module does not save or upload captured frames.\n\n• Audio stream, output device and app playback information are used for volume controls. The module does not record microphone audio.\n\n• No analytics, account or remote data submission is added. Telegram is optional and opens externally. This acknowledgement controls the settings app, not LSPosed activation.",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(2).toFloat(),1f)}
             box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(15)})

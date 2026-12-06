@@ -201,7 +201,7 @@ internal object UiText {
         val labels=ExtraUiText.languages.map{it.second}.toTypedArray()
         val current=manager.applicationLocales[0] ?: c.resources.configuration.locales[0] ?: java.util.Locale.ENGLISH
         val selected=tags.indexOf(current.toLanguageTag()).takeIf{it>=0} ?: tags.indexOf(current.language).takeIf{it>=0} ?: 0
-        android.app.AlertDialog.Builder(c).setTitle(tr(c,"Choose language")).setSingleChoiceItems(labels,selected){dialog,index->
+        android.app.AlertDialog.Builder(c,R.style.GlassMotionAlertDialog).setTitle(tr(c,"Choose language")).setSingleChoiceItems(labels,selected){dialog,index->
             dialog.dismiss()
             manager.applicationLocales=LocaleList.forLanguageTags(tags[index])
         }.setNegativeButton(tr(c,"Cancel"),null).show()

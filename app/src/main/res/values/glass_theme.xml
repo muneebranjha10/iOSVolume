@@ -13,4 +13,17 @@
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
+    <style name="GlassMotionWindowAnimations">
+        <item name="android:windowEnterAnimation">@anim/glass_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/glass_dialog_exit</item>
+    </style>
+    <style name="GlassMotionDialog" parent="android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/GlassMotionWindowAnimations</item>
+        <item name="android:colorAccent">#C5D6F5</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+    <style name="GlassMotionAlertDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/GlassMotionWindowAnimations</item>
+        <item name="android:colorAccent">#C5D6F5</item>
+    </style>
 </resources>
