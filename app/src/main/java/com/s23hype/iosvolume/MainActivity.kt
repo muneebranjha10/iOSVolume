@@ -135,6 +135,9 @@ class MainActivity : Activity() {
     private lateinit var exactIosSwitch:Switch
     private lateinit var exactLandscapeSwitch:Switch
     private lateinit var landscapeReferencePreview:PositionPreview
+    private val extraSwitches=ArrayList<Switch>()
+    private val lensSliders=ArrayList<SeekBar>()
+    private val lensLabels=ArrayList<TextView>()
     private val landscapeOptionSwitches=ArrayList<Switch>()
     private val landscapeOptionSliders=ArrayList<SeekBar>()
     private val landscapeOptionLabels=ArrayList<TextView>()
@@ -250,6 +253,11 @@ class MainActivity : Activity() {
         exactIosSwitch.isChecked=settings.exactIosBar
         exactLandscapeSwitch.isChecked=settings.exactLandscapeMode
         landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true).forDisplay(true),animate,true)
+        val extraMask=settings.orientationExtras(previewLandscape)
+        extraSwitches.forEachIndexed{i,v->v.isChecked=(extraMask and (1 shl i))!=0}
+        val lensValues=listOf(settings.landscapeRefraction,settings.landscapeClarity,settings.landscapeDispersion,settings.landscapeDepth)
+        val lensNames=listOf("Refraction strength","Glass clarity","Chromatic dispersion","Optical depth")
+        lensSliders.forEachIndexed{i,v->v.progress=lensValues[i];lensLabels[i].text="${lensNames[i]} · ${lensValues[i]}%"}
         val landscapeFlags=listOf(settings.landscapeLiveBlur,settings.landscapeLiquidFill,settings.landscapeShowRouteButton,settings.landscapeShowLabel,settings.landscapeShowNumber)
         landscapeOptionSwitches.forEachIndexed{i,v->v.isChecked=landscapeFlags[i];v.isEnabled=true}
         val landscapeValues=listOf(settings.landscapeGlassIntensity,settings.landscapeReflectionStrength)
@@ -554,7 +562,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.2.1  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.3.0  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -807,6 +815,28 @@ class MainActivity : Activity() {
         motionSliders.add(tuningSlider(150,"Liquid wave intensity"){update(settings.copy(waveAmount=it+0),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
         motionLabels.add(text("Button press strength",13f,0xffc7d1df.toInt()).also{advanced.addView(it,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})})
         motionSliders.add(tuningSlider(150,"Button press strength"){update(settings.copy(pressAmount=it+0),false)}.also{advanced.addView(it,LinearLayout.LayoutParams(-1,dp(43)))})
+        val featureProfiles=section("Orientation feature presets")
+        featureProfiles.addView(text("Uses the Portrait / Landscape selection above. Each orientation saves its own feature switches. Island replaces the normal HUD only in that orientation; disable it to restore your saved glass design.",12f,0xffaab7ca.toInt()))
+        featureProfiles.addView(action("Original appearance"){update(settings.withOrientationExtras(previewLandscape,0))},LinearLayout.LayoutParams(-1,dp(46)))
+        featureProfiles.addView(action("Animated glass preset"){update(settings.withOrientationExtras(previewLandscape,HudExtras.ANIMATED))},LinearLayout.LayoutParams(-1,dp(46)))
+        featureProfiles.addView(action("Battery saver preset"){update(settings.withOrientationExtras(previewLandscape,HudExtras.ECO))},LinearLayout.LayoutParams(-1,dp(46)))
+        listOf("Animated speaker","Screen-edge press (when edge anchored)","Liquid mute motion","Dynamic Island volume HUD","Bluetooth route animation","Double tap to mute / restore (media)","Adaptive glass contrast","Efficient glass rendering").forEachIndexed{i,name->
+            val toggle=Switch(this).apply{text=tr(name);setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating){
+                val old=settings.orientationExtras(previewLandscape);val bit=1 shl i
+                update(settings.withOrientationExtras(previewLandscape,if(checked)old or bit else old and bit.inv()))
+            }}}
+            extraSwitches.add(toggle);featureProfiles.addView(toggle,LinearLayout.LayoutParams(-1,dp(52)))
+        }
+        val advancedLens=section("Advanced landscape lens")
+        advancedLens.addView(text("Adjust the primary reference shader. 100% preserves the original lens. Efficient rendering reduces chromatic sampling; fallback shaders retain their own tuning.",12f,0xffaab7ca.toInt()))
+        listOf("Refraction strength","Glass clarity","Chromatic dispersion","Optical depth").forEachIndexed{i,name->
+            val label=text(name,13f,0xffc7d1df.toInt());lensLabels.add(label);advancedLens.addView(label)
+            val slider=tuningSlider(if(i==0 || i==3)150 else 200,name){v->update(when(i){
+                0->settings.copy(landscapeRefraction=v);1->settings.copy(landscapeClarity=v);2->settings.copy(landscapeDispersion=v);else->settings.copy(landscapeDepth=v)
+            },false)}
+            lensSliders.add(slider);advancedLens.addView(slider,LinearLayout.LayoutParams(-1,dp(46)))
+        }
+        advancedLens.addView(action("Reset reference optics"){update(settings.copy(landscapeRefraction=100,landscapeClarity=100,landscapeDispersion=100,landscapeDepth=100))},LinearLayout.LayoutParams(-1,dp(46)))
         val motionPresets=section("Motion presets")
         motionPresets.addView(action("Smooth motion"){update(settings.copy(customMotion=true,openSpeed=85,closeSpeed=90,expandSpeed=85,shrinkSpeed=90,fillSpeed=85,springDamping=110,stretchSpeed=85,stretchAmount=75,waveAmount=80,pressAmount=85))},LinearLayout.LayoutParams(-1,dp(46)))
         motionPresets.addView(action("Snappy motion"){update(settings.copy(customMotion=true,openSpeed=135,closeSpeed=135,expandSpeed=130,shrinkSpeed=135,fillSpeed=135,springDamping=110,stretchSpeed=135,stretchAmount=80,waveAmount=70,pressAmount=100))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -830,7 +860,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.2.1",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.3.0",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -839,10 +869,10 @@ class MainActivity : Activity() {
         body.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(20)})
         pageGroups[1]=mutableListOf(appearance,volumeAppearance,presets,optics)
         pageGroups[2]=mutableListOf(colors,lighting)
-        pageGroups[3]=mutableListOf(position,portraitLayout,landscapeLayout,landscapeExact,behavior,exact,ios,animations)
+        pageGroups[3]=mutableListOf(position,portraitLayout,landscapeLayout,landscapeExact,featureProfiles,behavior,exact,ios,animations)
         pageGroups[4]=mutableListOf(visibility,apps)
         pageGroups[5]=mutableListOf(about)
-        pageGroups[6]=mutableListOf(studio,advanced,motionPresets)
+        pageGroups[6]=mutableListOf(studio,advanced,advancedLens,motionPresets)
         // Keep a single view instance for each setting; move call and cyan controls into their relevant menus.
         behavior.removeView(cyan);colors.addView(cyan,LinearLayout.LayoutParams(-1,dp(48)))
         behavior.removeView(mediaDuringCalls);visibility.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
@@ -1035,6 +1065,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
     private val capsule=RectF()
     private val clip=Path()
     private val speaker=SpeakerGlyph()
+    private val islandPreview=IslandVolume()
     private val liquid=LiquidFill()
     private val materialLens=LiquidMaterial(resources.displayMetrics.density)
     private val landscapeGlass=LandscapeGlassRenderer(resources.displayMetrics.density)
@@ -1164,6 +1195,10 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
         p.shader=wallpaper;p.alpha=255;c.drawRoundRect(phone,radius,radius,p);p.shader=null
         p.style=Paint.Style.STROKE;p.strokeWidth=resources.displayMetrics.density;p.color=0x45ffffff;c.drawRoundRect(phone,radius,radius,p);p.style=Paint.Style.FILL
         val unit=previewUnit()
+        if(settings.extra(HudExtras.ISLAND)){
+            islandPreview.shape(capsule,phone,unit,demoReveal)
+            islandPreview.draw(c,capsule,level,demoReveal,AudioGlyph.SPEAKER,settings.extra(HudExtras.SPEAKER));return
+        }
         if(settings.exactLandscapeMode && landscapeDisplay){
             val slot=LandscapeGlassGeometry.slot(Rect(phone.left.toInt(),phone.top.toInt(),phone.right.toInt(),phone.bottom.toInt()),unit,side,vertical,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
             val save=c.save();clip.reset();clip.addRoundRect(phone,radius,radius,Path.Direction.CW);c.clipPath(clip)

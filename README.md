@@ -1,4 +1,4 @@
-# iOSVolume — 1.2.1
+# iOSVolume — 1.3.0
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -116,3 +116,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.2.1: Increase the Exact Landscape Glass speaker glyph scale from 0.88 to 0.94 (approximately 6.8%), with a tiny number-spacing adjustment. Shared reference track applies the change to the standalone HUD, preview and primary mixer slider. No change to bar dimensions, optics, or animations.
+
+
+1.3.0: Opt-in orientation feature profiles (original, animated, battery saver), primary landscape optical tuning (refraction, clarity, dispersion, depth), speaker mute crossfade, physical-edge press on edge-anchored HUDs, slower liquid collapse to zero, optional top-centered black Island volume style, Bluetooth route-change pulse while the volume HUD is visible, media-only double-tap mute/restore, adaptive lens tint and text contrast, and an efficient rendering mode (capture pacing and lower sampling budget). No global Bluetooth connection overlay or battery indication; no hardware camera-cutout integration. Existing settings and reference geometry remain default. New provider columns append to the existing schema, with neutral defaults for older providers. Secure/locked capture restrictions unchanged. Android GPU and device verification required.

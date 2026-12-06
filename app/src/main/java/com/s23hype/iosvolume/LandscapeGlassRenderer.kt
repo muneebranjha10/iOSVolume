@@ -177,7 +177,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
                 val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
                 val primary=cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
-                    referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.13f*intensity)
+                    referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.13f*intensity,cfg.landscapeRefraction/100f,cfg.landscapeClarity/100f,cfg.landscapeDispersion/100f,cfg.landscapeDepth/100f,cfg.extra(HudExtras.ADAPTIVE),cfg.extra(HudExtras.ECO))
                 val imported=!primary && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     fullLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.17f*intensity)
                 val pillFallback=!primary && !imported && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
@@ -204,8 +204,10 @@ internal class LandscapeGlassRenderer(private val density:Float){
         val white=color(vis*247f,250,250,251)
         val iconScale=bar.height()/96f
         val ix=bar.left+43f*iconScale
-        speaker.draw(c,ix,bar.centerY(),iconScale*.94f,progress,white,AudioGlyph.SPEAKER)
+        if(cfg.extra(HudExtras.SPEAKER))speaker.drawStyled(c,ix,bar.centerY(),iconScale*.94f,progress,white,AudioGlyph.SPEAKER,true)
+        else speaker.draw(c,ix,bar.centerY(),iconScale*.94f,progress,white,AudioGlyph.SPEAKER)
         text.color=white;text.textAlign=Paint.Align.LEFT;text.textSize=16f*iconScale
+        if(cfg.extra(HudExtras.ADAPTIVE))text.setShadowLayer(max(1f,iconScale*2f),0f,0f,0xcc000000.toInt())else text.clearShadowLayer()
         if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+69f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
     }
 

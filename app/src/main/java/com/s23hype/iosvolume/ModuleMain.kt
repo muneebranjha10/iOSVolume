@@ -363,6 +363,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         return if(mixer!=null)settings.resolvedMixerTheme==2 || (settings.sliderTheme==2 && mixer?.isMorphing()==true) else settings.sliderTheme==2
     }
     private fun captureInterval():Long {
+        if(settings.extra(HudExtras.ECO))return (captureCost*1.35f).toLong().coerceIn(24L,60L)
         if(settings.batteryGlass)return 33L
         if(settings.exactLandscapeMode && mixer==null)return (captureCost*1.10f).toLong().coerceIn(16L,40L)
         val base=if(requestedRefresh>=110f)8L else 16L
@@ -499,7 +500,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun landscapeSettings(source:VolumeSettings):VolumeSettings {
         val bounds=screenBounds()
         val landscape=bounds.width()>bounds.height()
-        return if(locked())source.copy(exactLandscapeMode=false).forDisplay(landscape) else source.forDisplay(landscape)
+        return if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0).forDisplay(landscape) else source.forDisplay(landscape)
     }
     private var sessionPreferences=cachedSettings
     private var settings = landscapeSettings(sessionPreferences)
@@ -551,7 +552,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 sessionPreferences=next
                 // Geometry style is fixed for one transient HUD; the next key uses the new style.
                 val resolved=landscapeSettings(if(installed)sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode)else sessionPreferences)
-                val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape,exactLandscapeMode=settings.exactLandscapeMode)else resolved
+                val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape,exactLandscapeMode=settings.exactLandscapeMode,portraitExtras=(resolved.portraitExtras and HudExtras.ISLAND.inv()) or (settings.portraitExtras and HudExtras.ISLAND),landscapeX=if(settings.extra(HudExtras.ISLAND))settings.landscapeX else resolved.landscapeX,landscapeY=if(settings.extra(HudExtras.ISLAND))settings.landscapeY else resolved.landscapeY)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
                 val moved = (applied.exactLandscapeMode && (applied.landscapeShowRouteButton!=settings.landscapeShowRouteButton || applied.landscapeShowLabel!=settings.landscapeShowLabel)) || applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
                 val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass || applied.landscapeLiveBlur!=settings.landscapeLiveBlur
@@ -1318,7 +1319,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 if(appearance.bodyRefraction && !forMixer)8f+8f*strength
                 else 4f+(if(appearance.glassStrength==1)39f else 25f)*strength
             }else 0f
-            val margin=px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin,if(landscapeHud)76f else 0f))
+            val margin=px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin,if(landscapeHud)76f*maxOf(1f,appearance.landscapeRefraction/100f*appearance.landscapeDepth/100f).coerceAtMost(1.7f) else 0f))
             r.inset(-margin, -margin); if (!r.intersect(bounds)) { retry(); return }
             val display = root.display?.displayId ?: 0
             pending = true; val id = ++serial
@@ -1327,7 +1328,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val wanted=if(landscapeHud)1f else if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
             // Bounded ROI budget: avoid low-resolution capture for the small
             // HUD, without allocating unrestricted full-display buffers.
-            val pixelLimit=if(landscapeHud)900_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
+            val pixelLimit=if(landscapeHud && appearance.extra(HudExtras.ECO))600_000.0 else if(landscapeHud)900_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
                 else if(optical){if(forMixer)360_000.0 else 125_000.0}else if(exactBlur)420_000.0 else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()
@@ -1426,6 +1427,16 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         v.setAudioGlyph(routeIcon,VolumeRoute.isCall(activeAudioStream))
         refreshRoute(true)
         if(!locked())v.onLongPress = { if(!VolumeRoute.isRemote(activeAudioStream))openMixer() }
+        v.onDoubleTapMute={
+            if(!closed && !closing && !locked() && !installedLocked && !lockTransition() &&
+                activeAudioStream==AudioManager.STREAM_MUSIC && minVolume==0 && maxVolume>0 && panelStream()==activeAudioStream){
+                val before=readLevel()
+                if(before!=null){
+                    if(before>0){MediaMuteMemory.previous=before;adjust(0f)}
+                    else if(MediaMuteMemory.previous>0)adjust(MediaMuteMemory.previous.coerceIn(1,maxVolume).toFloat()/maxVolume)
+                }
+            }
+        }
         v.onRouteClick={
             if(!closed && !closing && !locked() && !installedLocked){
                 val opened=runCatching{android.media.MediaRouter2.getInstance(dialog.context).showSystemOutputSwitcher()}.getOrDefault(false)

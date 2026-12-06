@@ -24,6 +24,12 @@ internal class ReferenceVolumeLens(private val density:Float) {
             uniform float tint;
             uniform float reflection;
             uniform float pixel;
+            uniform float tuningRefraction;
+            uniform float tuningClarity;
+            uniform float tuningDispersion;
+            uniform float tuningDepth;
+            uniform float adaptiveContrast;
+            uniform float economy;
             
             float sdBox(float2 p, float2 halfSize, float r) {
                 float2 q = abs(p) - halfSize + r;
@@ -75,17 +81,17 @@ internal class ReferenceVolumeLens(private val density:Float) {
                     + float2(flow*radius*0.12,0.0)*energy;
                 // Mix rather than add, to keep sampling bounded and avoid
                 // double displacement at the edge of the cap.
-                float2 shift = mix(edgeShift,capShift,capWeight);
+                float2 shift = mix(edgeShift,capShift,capWeight) * tuningRefraction * tuningDepth;
                 float2 q = coord+shift;
                 // Original GlassLayer chromatic displacement depends on
                 // the normalized signed corner product. Keep the split small.
                 float corner = (p.x/max(h.x,1.0))*(p.y/max(h.y,1.0));
-                float2 split = shift*0.065*corner;
-                float3 bent = spectral(q,split);
+                float2 split = shift*0.065*corner*tuningDispersion;
+                float3 bent = economy>0.5 ? float3(sharp.eval(q).rgb) : spectral(q,split);
                 // Five lightly filtered sharp samples retain scene edges but
                 // avoid a harsh pixel-sharp cutout at the optical shoulder.
                 float k = max(0.5,pixel*0.65);
-                float3 detail = bent*0.72
+                float3 detail = economy>0.5 ? bent : bent*0.72
                     + float3(sharp.eval(q+float2(k,0.0)).rgb)*0.07
                     + float3(sharp.eval(q-float2(k,0.0)).rgb)*0.07
                     + float3(sharp.eval(q+float2(0.0,k)).rgb)*0.07
@@ -94,12 +100,14 @@ internal class ReferenceVolumeLens(private val density:Float) {
                 // lip. Keep the unwarped body stable instead of smearing it.
                 float3 frost = float3(soft.eval(coord).rgb);
                 float clearLip = max(smoothstep(0.28,0.92,band)*0.78,capWeight*0.97);
-                float3 col = mix(frost,detail,0.27+0.73*clearLip);
+                float clarity = clamp(0.27*tuningClarity,0.0,0.90);
+                float3 col = mix(frost,detail,clarity+(1.0-clarity)*clearLip);
                 // Neutral smoke, no fixed white reflection patch. Its color
                 // and position must be driven by the captured scene.
                 float luma = dot(col,float3(0.2126,0.7152,0.0722));
                 col = mix(float3(luma),col,0.76+0.24*clearLip);
-                col = mix(col,float3(0.21,0.21,0.22),clamp(tint*(1.0-clearLip*0.94),0.0,0.55));
+                float adaptiveTint = mix(tint, max(tint,smoothstep(0.45,0.90,luma)*0.32),adaptiveContrast);
+                col = mix(col,float3(0.21,0.21,0.22),clamp(adaptiveTint*(1.0-clearLip*0.94),0.0,0.55));
                 float3 contrasted = clamp((col-float3(0.5))*(1.0+0.09*clearLip)+float3(0.5),0.0,1.0);
                 col = mix(col,contrasted,clearLip);
                 float rim = 1.0-smoothstep(0.2*pixel,1.15*pixel,dist);
@@ -121,7 +129,7 @@ internal class ReferenceVolumeLens(private val density:Float) {
         private set
     private var disabled=false
     fun draw(c:Canvas,box:RectF,sharp:Shader,soft:Shader,visibility:Float,energy:Float,flow:Float,
-             reflection:Float,tint:Float):Boolean{
+             reflection:Float,tint:Float,refraction:Float=1f,clarity:Float=1f,dispersion:Float=1f,depth:Float=1f,adaptive:Boolean=false,eco:Boolean=false):Boolean{
         if(!c.isHardwareAccelerated){status="Software Canvas";return false}
         if(disabled){status="GPU draw failed";return false}
         if(box.width()<=2f || box.height()<=2f){status="Lens too small";return false}
@@ -133,6 +141,12 @@ internal class ReferenceVolumeLens(private val density:Float) {
             sh.setFloatUniform("energy",energy.coerceIn(0f,1f));sh.setFloatUniform("flow",flow.coerceIn(-1f,1f))
             sh.setFloatUniform("reflection",reflection.coerceIn(0f,2f));sh.setFloatUniform("tint",tint.coerceIn(0f,.55f))
             sh.setFloatUniform("pixel",density.coerceAtLeast(.5f))
+            sh.setFloatUniform("tuningRefraction",refraction.coerceIn(0f,1.5f))
+            sh.setFloatUniform("tuningClarity",clarity.coerceIn(0f,2f))
+            sh.setFloatUniform("tuningDispersion",dispersion.coerceIn(0f,2f))
+            sh.setFloatUniform("tuningDepth",depth.coerceIn(0f,1.5f))
+            sh.setFloatUniform("adaptiveContrast",if(adaptive)1f else 0f)
+            sh.setFloatUniform("economy",if(eco)1f else 0f)
             paint.color=Color.WHITE;paint.alpha=(visibility.coerceIn(0f,1f)*255f).toInt();paint.shader=sh
             c.drawRect(box,paint)
             status="Wide-cap GPU refraction drawn";true

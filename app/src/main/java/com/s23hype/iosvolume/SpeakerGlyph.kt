@@ -59,6 +59,14 @@ internal class SpeakerGlyph {
         quadTo(-1.5f,3.8f,3.6f,5.7f);quadTo(5.5f,2.4f,7f,3.5f);lineTo(11f,6.1f);quadTo(13f,7.8f,10f,11f)
         quadTo(6.7f,14f,0f,10f);quadTo(-9f,4f,-11f,-4f);quadTo(-12.4f,-8f,-8.6f,-11f);close()
     }
+    fun drawStyled(c:Canvas,x:Float,y:Float,scale:Float,volume:Float,color:Int,icon:AudioGlyph,animated:Boolean){
+        if(!animated || icon!=AudioGlyph.SPEAKER){draw(c,x,y,scale,volume,color,icon);return}
+        val v=(volume/.075f).coerceIn(0f,1f);val t=v*v*(3f-2f*v)
+        val alpha=Color.alpha(color)
+        fun faded(f:Float)=(color and 0x00ffffff) or ((alpha*f).toInt().coerceIn(0,255) shl 24)
+        if(t<1f)draw(c,x,y,scale*(.90f+.10f*(1f-t)),0f,faded(1f-t),icon)
+        if(t>0f)draw(c,x,y,scale*(.90f+.10f*t),volume.coerceAtLeast(.016f),faded(t),icon)
+    }
     fun draw(c:Canvas,x:Float,y:Float,scale:Float,volume:Float,color:Int,icon:AudioGlyph=AudioGlyph.SPEAKER) {
         if(icon!=AudioGlyph.SPEAKER){drawRoute(c,x,y,scale,color,icon);return}
         val muted=volume<.015f

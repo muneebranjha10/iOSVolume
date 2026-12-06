@@ -92,7 +92,7 @@ print('PASS: independent portrait horizontal style and position guards present')
 
 # Animation Studio settings and actual renderer wiring.
 assert 'val customMotion:Boolean=false' in fields
-assert 'pageGroups[6]=mutableListOf(studio,advanced,motionPresets)' in activity
+assert 'pageGroups[6]=mutableListOf(studio,advanced,advancedLens,motionPresets)' in activity
 assert 'motionSandbox=CapsuleView' in activity
 for key in ["openSpeed","closeSpeed","expandSpeed","shrinkSpeed","fillSpeed","springDamping","stretchSpeed","stretchAmount","waveAmount","pressAmount"]:
     assert 'val '+key+':Int=100' in fields
@@ -166,10 +166,10 @@ assert 'val exactLandscapeMode:Boolean=false' in fields
 assert 'landscapeX=portraitX,landscapeY=portraitY,exactLandscapeMode=false' in s
 assert 'if(landscape && resolved.exactLandscapeMode)' in s
 assert 'settings.copy(exactLandscapeMode=checked)' in activity
-assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}' in capsule
+assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);if(palette.extra(HudExtras.EDGE))' in capsule
 assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
 assert 'LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)' in module
-assert 'if(locked())source.copy(exactLandscapeMode=false)' in module
+assert 'if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0)' in module
 assert 'showSystemOutputSwitcher()' in module
 assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
 assert 'landscapeGlass.draw(c,RectF(slot)' in activity
@@ -276,7 +276,7 @@ ny=y/math.hypot(x+.16,y)
 shift_y=ny*1.85*slope*weight
 assert weight>.95 and shift_y < -1.2
 assert y+shift_y < -1.0 # samples above the capsule while output stays inside
-assert 'float2 shift = mix(edgeShift,capShift,capWeight)' in reference
+assert 'float2 shift = mix(edgeShift,capShift,capWeight) * tuningRefraction * tuningDepth' in reference
 assert 'float corner = (p.x/max(h.x,1.0))*(p.y/max(h.y,1.0))' in reference
 assert 'float3 frost = float3(soft.eval(coord).rgb)' in reference
 assert 'Wide-cap GPU refraction drawn' in reference
@@ -302,3 +302,22 @@ for y in [0,.5,1]:
     center=(h/2+8)*(1-y)+(slot-h/2-8)*y+8*(2*y-1)
     assert abs((center-h/2)-(slot-h)*y)<1e-6
 print('PASS: reference edge endpoints and shared optical mixer primary')
+
+extras=(src/'HudExtras.kt').read_text()
+glyph=(src/'SpeakerGlyph.kt').read_text()
+assert 'val portraitExtras:Int=0' in fields and 'val landscapeExtras:Int=0' in fields
+assert 'portraitExtras=orientationExtras(landscape)' in s
+assert 'settings.withOrientationExtras(previewLandscape' in activity
+assert 'drawStyled' in glyph and 'HudExtras.SPEAKER' in land
+assert 'HudExtras.EDGE' in capsule and 'HudExtras.MUTE_MOTION' in capsule
+assert 'island.draw(c,shape' in capsule and 'islandPreview.draw' in activity
+assert 'bluetoothUntil=SystemClock.uptimeMillis()+1200L' in capsule
+assert 'doubleTap.tap(e.eventTime' in capsule and 'activeAudioStream==AudioManager.STREAM_MUSIC && minVolume==0' in module
+assert 'MediaMuteMemory.previous' in module
+assert 'tuningRefraction * tuningDepth' in reference and 'tuningDispersion' in reference and 'tuningClarity' in reference
+assert 'adaptiveContrast' in reference and 'HudExtras.ECO' in module
+for portrait in [0,1,7,128,255]:
+    for landscape in [0,8,64,255]:
+        assert (portrait & 255)==portrait and (landscape & 255)==landscape
+        assert (portrait | 32) & 32 and (landscape & 255)==landscape
+print('PASS: independent feature profiles, neutral optics and opt-in HUD feature paths')

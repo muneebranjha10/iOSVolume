@@ -58,13 +58,40 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private var edgeUntil = 0L
     private val speaker = SpeakerGlyph()
     private val landscapeGlass=LandscapeGlassRenderer(d)
+    private val island=IslandVolume()
+    private val islandSlot=RectF()
+    private val doubleTap=VolumeDoubleTap()
+    private var tapDownAt=0L
+    var onDoubleTapMute:(()->Unit)?=null
+    private var bluetoothUntil=0L
+    private val bluetoothPaint=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bluetoothGlyph=SpeakerGlyph()
+    private fun finishTap(e:MotionEvent){
+        if(palette.extra(HudExtras.DOUBLE_TAP) && onDoubleTapMute!=null &&
+            e.eventTime-tapDownAt in 0L..250L && doubleTap.tap(e.eventTime,e.x,e.y,dp(22f)))onDoubleTapMute?.invoke()
+    }
+    private fun drawBluetoothPulse(c:Canvas){
+        val remaining=bluetoothUntil-SystemClock.uptimeMillis()
+        if(!palette.extra(HudExtras.BLUETOOTH) || remaining<=0L || shape.isEmpty)return
+        val reveal=min(1f,min((1200L-remaining).coerceAtLeast(0L)/180f,remaining/250f))
+        val rr=min(shape.width(),shape.height())*.26f
+        val x=if(horizontalBar)shape.right-rr*1.28f else shape.centerX()
+        val y=if(horizontalBar)shape.centerY() else shape.top+rr*1.28f
+        bluetoothPaint.color=Color.argb((reveal*210).toInt(),26,33,45)
+        c.drawCircle(x,y,rr*(.84f+.16f*reveal),bluetoothPaint)
+        bluetoothGlyph.draw(c,x,y,rr/15f,1f,Color.argb((reveal*255).toInt(),220,239,255),AudioGlyph.BLUETOOTH)
+        postInvalidateOnAnimation()
+    }
     var onRouteClick:(()->Unit)?=null
     private var routePressed=false
     private var routePointer=-1
     private var landscapePointer=-1
     private var audioGlyph=AudioGlyph.SPEAKER
     fun setAudioGlyph(icon:AudioGlyph,call:Boolean){
-        if(audioGlyph!=icon){audioGlyph=icon;invalidate()}
+        if(audioGlyph!=icon){
+            if(palette.extra(HudExtras.BLUETOOTH) && icon==AudioGlyph.BLUETOOTH)bluetoothUntil=SystemClock.uptimeMillis()+1200L
+            audioGlyph=icon;invalidate()
+        }
         val label=when(icon){AudioGlyph.BELL->"Ringtone volume";AudioGlyph.ALARM->"Alarm volume";AudioGlyph.NOTIFICATION->"Notification volume";AudioGlyph.SYSTEM->"System volume";AudioGlyph.REMOTE->"Remote playback volume";else->if(call)"Call volume" else "Media volume"}
         if(contentDescription!=label)contentDescription=label
     }
@@ -146,9 +173,9 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         c.drawText(volumeTitle,x,y+h*.5f-(titlePaint.ascent()+titlePaint.descent())*.5f,titlePaint)
     }
     fun hardwarePress(){
-        if(palette.pressDepth && showTarget>0f)pulseEdge()
+        if((palette.pressDepth || palette.extra(HudExtras.EDGE)) && showTarget>0f)pulseEdge()
     }
-    private fun pressAmount(vis:Float):Float=if(palette.pressDepth && palette.motionFactor(palette.pressAmount)>0f)edgePulse.coerceIn(0f,1f)*vis else 0f
+    private fun pressAmount(vis:Float):Float=if((palette.pressDepth || palette.extra(HudExtras.EDGE)) && palette.motionFactor(palette.pressAmount)>0f)edgePulse.coerceIn(0f,1f)*vis else 0f
     private fun displaceForPress(vis:Float){
         val amount=pressAmount(vis)
         if(amount<.001f)return
@@ -217,7 +244,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
     }
     fun cancelGesture() {
-        routePressed=false;routePointer=-1;landscapePointer=-1
+        routePressed=false;routePointer=-1;landscapePointer=-1;doubleTap.reset()
         removeCallbacks(longPress); removeCallbacks(openAfterHaptic); removeCallbacks(compact);removeCallbacks(expandThin)
         finishTemporaryExpansion();compactTouch=false;titleVisible=false
         dragging=false;longFired=false;holdTarget=0f;stretchTarget=0f;stretchUntil=0L
@@ -310,6 +337,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     }
     fun currentShape():RectF = RectF(shape)
     fun restingShape(value:Float, windowWidth:Int, windowHeight:Int=height):RectF {
+        if(palette.extra(HudExtras.ISLAND))return RectF().also{island.shape(it,RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),d,1f)}
         if(palette.exactLandscapeMode)return LandscapeGlassGeometry.layout(RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),1f,palette.landscapeShowRouteButton,palette.landscapeShowLabel,value,anchorX=horizontalAnchor,anchorY=horizontalVerticalAnchor,compact=palette.compactSize).track
         if(palette.exactIosBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),dp(if(horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f)}
         if(horizontalBar && palette.portraitLandscape)return RectF().also{ClassicLandscapeGeometry.shape(it,d,dp(100f),value,1f,1f,0f,0f,horizontalVerticalAnchor,palette.compactSize)}
@@ -408,8 +436,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val damp=palette.motionFactor(palette.springDamping)
             val heldTarget=if(palette.exactIosBar && temporaryExpansion)1f else 0f
             repeat(steps) {
-                val fillK=if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
-                val fillD=if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
+                val fillK=if(palette.extra(HudExtras.MUTE_MOTION) && target<=.001f)240f else if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
+                val fillD=if(palette.extra(HudExtras.MUTE_MOTION) && target<=.001f)30f else if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
                 velocity += ((target-level)*fillK*fillRate*fillRate - velocity*fillD*fillRate*damp)*dt; level += velocity*dt
                 if(level<0f || level>1f){level=level.coerceIn(0f,1f);velocity=0f}
                 val stiffness=if(palette.exactIosBar){if(compactMode)560f else 440f}else if(palette.fluidMotion){if(compactMode)470f else 390f}else if(compactMode)530f else 405f
@@ -439,7 +467,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         super.onDraw(canvas)
         if (broken || (showTarget==0f && shown<=.003f)) return
         val drawStarted=System.nanoTime()
-        try { drawCapsule(canvas); cadence.record(drawStarted); if (!handedOff && !readyPosted && shown >= .32f && (if(palette.exactLandscapeMode)width >= dp(110f) && height >= dp(32f) else if(horizontalBar)width >= dp(180f) && height >= dp(72f) else width >= dp(65f) && height >= dp(190f))) { readyPosted = true; post { frameReady(); readyPosted = false } } } catch (e: Throwable) { broken = true; android.util.Log.e("iOSVolume", "Glass shader failed", e); post { failure() } }
+        try { drawCapsule(canvas); drawBluetoothPulse(canvas); cadence.record(drawStarted); if (!handedOff && !readyPosted && shown >= .32f && (if(palette.exactLandscapeMode)width >= dp(110f) && height >= dp(32f) else if(horizontalBar)width >= dp(180f) && height >= dp(72f) else width >= dp(65f) && height >= dp(190f))) { readyPosted = true; post { frameReady(); readyPosted = false } } } catch (e: Throwable) { broken = true; android.util.Log.e("iOSVolume", "Glass shader failed", e); post { failure() } }
     }
     private fun drawHudMaterial(c:Canvas,radius:Float,opacity:Int):Boolean{
         val clear=materialTheme==2 && !liquidBlur && !palette.safeGlass
@@ -453,7 +481,13 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     }
     private fun drawCapsule(c: Canvas) {
         // The material renderer already handles unsupported/software canvases.
-        if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}
+        if(palette.exactLandscapeMode){drawLandscapeGlass(c);if(palette.extra(HudExtras.EDGE))drawPressDepth(c,shown.coerceIn(0f,1f));return}
+        if(palette.extra(HudExtras.ISLAND) && horizontalBar){
+            islandSlot.set(0f,0f,width.toFloat(),height.toFloat())
+            island.shape(shape,islandSlot,d,shown)
+            island.draw(c,shape,level,shown,audioGlyph,palette.extra(HudExtras.SPEAKER))
+            lastShape.set(shape);return
+        }
         if(horizontalBar){drawHorizontal(c);return}
         val t = expanded.coerceIn(0f,1f); val vis = shown.coerceIn(0f,1f)
         // Recompute geometry so refraction, rim, fill and icon all follow the stretch.
@@ -538,7 +572,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             p.color=if(inFill>.5f)VolumePalette.filledIcon(palette,(a*245).toInt()) else VolumePalette.icon(palette,Color.argb((a*245).toInt(),242,242,245))
             val iconSave=c.save()
             c.clipPath(clip)
-            speaker.draw(c,centerX,centerY,if(palette.exactIosBar)shape.width()*.0155f else dp(if(horizontalBar).68f else .84f)*expansion,level,p.color,audioGlyph)
+            speaker.drawStyled(c,centerX,centerY,if(palette.exactIosBar)shape.width()*.0155f else dp(if(horizontalBar).68f else .84f)*expansion,level,p.color,audioGlyph,palette.extra(HudExtras.SPEAKER))
             c.restoreToCount(iconSave)
         }
         drawVolumeTitle(c,expansion,vis)
@@ -561,7 +595,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
             }
             if(!geometry.track.contains(e.x,e.y))return false
-            landscapePointer=e.getPointerId(0);dragging=true;holdTarget=1f;hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target
+            landscapePointer=e.getPointerId(0);tapDownAt=e.eventTime;dragging=true;holdTarget=1f;hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target
             onExpandedByTouch?.invoke();removeCallbacks(compact)
             removeCallbacks(longPress);postDelayed(longPress,430L);start();return true
         }
@@ -581,12 +615,14 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(ended || e.actionMasked==MotionEvent.ACTION_CANCEL || index<0){
             removeCallbacks(longPress)
             if(e.actionMasked==MotionEvent.ACTION_CANCEL){removeCallbacks(openAfterHaptic);holdTarget=0f}
+            val tap=ended && e.actionMasked==MotionEvent.ACTION_UP && !hasDragged && !longFired && dragging
             landscapePointer=-1;dragging=false;longFired=false;holdTarget=0f;stretchTarget=0f;stretchUntil=0L;start()
+            if(tap)finishTap(e)else doubleTap.reset()
             onAdjustmentFinished?.invoke();return true
         }
         if(e.actionMasked==MotionEvent.ACTION_MOVE && dragging){
             val x=e.getX(index)
-            if(abs(x-downX)>dp(4f)){hasDragged=true;removeCallbacks(longPress)}
+            if(abs(x-downX)>dp(4f) || abs(e.getY(index)-downY)>dp(8f)){hasDragged=true;doubleTap.reset();removeCallbacks(longPress)}
             if(hasDragged){
                 val raw=downLevel+(x-downX)/geometry.track.width().coerceAtLeast(1f)
                 val next=raw.coerceIn(0f,1f);val delta=next-lastDragFraction;lastDragFraction=next
@@ -642,8 +678,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val iconScale=if(palette.exactIosBar)actualH*.0155f else dp(.84f)*(actualH/dp(58f)).coerceIn(.4f,1f)*if(palette.portraitLandscape)expansion else 1f
             val light=VolumePalette.icon(palette,Color.argb(ia,242,242,245))
             val dark=VolumePalette.filledIcon(palette,ia)
-            val e=c.save();c.clipOutPath(fill);speaker.draw(c,ix,actualY,iconScale,level,light,audioGlyph);c.restoreToCount(e)
-            val f=c.save();c.clipPath(fill);speaker.draw(c,ix,actualY,iconScale,level,dark,audioGlyph);c.restoreToCount(f)
+            val e=c.save();c.clipOutPath(fill);speaker.drawStyled(c,ix,actualY,iconScale,level,light,audioGlyph,palette.extra(HudExtras.SPEAKER));c.restoreToCount(e)
+            val f=c.save();c.clipPath(fill);speaker.drawStyled(c,ix,actualY,iconScale,level,dark,audioGlyph,palette.extra(HudExtras.SPEAKER));c.restoreToCount(f)
         }
         if(expansion>.72f)drawPercentage(c,fill,shape.right-dp(25f),actualY,(opacity*((expansion-.72f)/.28f).coerceIn(0f,1f)).toInt())
         c.restoreToCount(saved)
@@ -661,6 +697,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 else e.y>=shape.top-dp(10f) && e.y<=shape.bottom+dp(10f) && abs(e.x-shape.centerX())<=dp(24f)
                 if(!shape.contains(e.x,e.y) && !compactHit)return false
                 val wasCompact=compactMode
+                tapDownAt=e.eventTime
                 dragging=true;compactTouch=wasCompact;temporaryExpansion=false;presses=0;edgePulseTarget=0f;edgeUntil=0L
                 onExpandedByTouch?.invoke();removeCallbacks(compact)
                 if(!wasCompact || !palette.holdExpand){compactMode=false;expandTarget=1f;if(wasCompact)titleVisible=true}
@@ -671,7 +708,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             }
             MotionEvent.ACTION_MOVE -> {
                 if(dragging) {
-                    if((if(horizontalBar)abs(e.x-downX) else abs(e.y-downY))>dp(6f) || (if(horizontalBar)abs(e.y-downY) else abs(e.x-downX))>dp(12f)) { hasDragged=true; removeCallbacks(longPress);removeCallbacks(expandThin);compactMode=false;expandTarget=1f;if(compactTouch){titleVisible=true;if(palette.holdExpand && !palette.keepFull)temporaryExpansion=true} }
+                    if((if(horizontalBar)abs(e.x-downX) else abs(e.y-downY))>dp(6f) || (if(horizontalBar)abs(e.y-downY) else abs(e.x-downX))>dp(12f)) { hasDragged=true; doubleTap.reset();removeCallbacks(longPress);removeCallbacks(expandThin);compactMode=false;expandTarget=1f;if(compactTouch){titleVisible=true;if(palette.holdExpand && !palette.keepFull)temporaryExpansion=true} }
                     if(hasDragged) {
                         val travel=dp(if(palette.compactSize)156f else 170f)
                         val raw=downLevel+if(horizontalBar)(e.x-downX)/travel else (downY-e.y)/travel
@@ -696,7 +733,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 finishTemporaryExpansion()
                 compactTouch=false
                 if(longFired) {
-                    longFired=false
+                    doubleTap.reset();longFired=false
                     if(e.actionMasked==MotionEvent.ACTION_CANCEL){removeCallbacks(openAfterHaptic);holdTarget=0f;start()}
                     onAdjustmentFinished?.invoke()
                     return true
@@ -705,8 +742,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                     dragging=false; stretchTarget=0f; stretchUntil=0L; start()
                     
                     if(hasDragged && e.actionMasked==MotionEvent.ACTION_UP) { shrinkToEdge();onAdjustmentFinished?.invoke() }
-                    else if(!hasDragged && e.actionMasked==MotionEvent.ACTION_UP) {performClick();onAdjustmentFinished?.invoke()}
-                    else if(e.actionMasked==MotionEvent.ACTION_CANCEL)onAdjustmentFinished?.invoke()
+                    else if(!hasDragged && e.actionMasked==MotionEvent.ACTION_UP) {performClick();finishTap(e);onAdjustmentFinished?.invoke()}
+                    else if(e.actionMasked==MotionEvent.ACTION_CANCEL){doubleTap.reset();onAdjustmentFinished?.invoke()}
                     return true
                 }
             }
