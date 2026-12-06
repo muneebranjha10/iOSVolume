@@ -254,3 +254,29 @@ assert 'standardExactGroup->!editingExactLandscape()' in activity
 assert 'Restore live Liquid Glass' in activity and 'refreshLayoutScope()' in activity
 assert 'opticsPreview.applySettings(settings.copy(exactLandscapeMode=false)' in activity
 print('PASS: independent landscape refraction gate and orientation-scoped settings')
+
+# Verify the broad cap field can pull pixels across a high-contrast boundary
+# well inside the leading rounded end, even without any touch energy.
+import math
+
+def smoothstep(lo, hi, x):
+    z=max(0.0,min(1.0,(x-lo)/(hi-lo)))
+    return z*z*(3-2*z)
+
+# Normalized cap coordinates: positive x is leading end; negative y is top.
+# At (0.32, -0.55) the point is well inside the lens, not in the rim.
+x,y=.32,-.55
+cap_length=math.hypot(x,y)
+weight=smoothstep(-.56,.20,x)*(1-smoothstep(.96,1.10,cap_length))
+slope=smoothstep(.10,.60,cap_length)
+ny=y/math.hypot(x+.16,y)
+shift_y=ny*1.85*slope*weight
+assert weight>.95 and shift_y < -1.2
+assert y+shift_y < -1.0 # samples above the capsule while output stays inside
+assert 'float2 shift = mix(edgeShift,capShift,capWeight)' in reference
+assert 'float corner = (p.x/max(h.x,1.0))*(p.y/max(h.y,1.0))' in reference
+assert 'float3 frost = float3(soft.eval(coord).rgb)' in reference
+assert 'Wide-cap GPU refraction drawn' in reference
+assert 'RadialGradient(glowX,glowY' not in land
+assert 'trackSaturation' in land and 'Optical calibration scene' in activity
+print('PASS: wide cap displacement at rest and explicit optical fallback')

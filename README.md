@@ -1,4 +1,4 @@
-# iOSVolume — 1.1.7
+# iOSVolume — 1.1.8
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -104,3 +104,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.1.7: Exact Landscape Glass no longer inherits the standard bar/mixer compatibility bypass. Its existing live blur and liquid fill toggles explicitly control its own optical renderer; actual GPU failures still use the existing fallback. The standard compatibility preference remains saved and unchanged. Layout & motion now displays only the selected orientation's style controls, hides standard-only controls while editing the special landscape profile, and labels shared controls. Appearance links directly to the independent landscape settings and previews standard material. One-tap Restore live Liquid Glass restores landscape-only optics. No new settings schema or capture permissions. Physical-device optical validation still required.
+
+
+1.1.8: Source-derived wide-cap optics. GlassLayer 1.3.0's signed-distance circleMap displacement, radial depth term and signed corner chromatic sampling remain the base; a broad rounded-end optical field replaces the earlier narrow cap weight. GlassBoard's sharp/soft blending is retained with a softly frosted center and clear displaced cap. All optical color comes from the actual mapped capture, with subtle neutral tint and directional rim; fake fallback highlight removed. Outer blur is less tinted and less saturated. Calibration preview uses a moving high-contrast boundary through the actual renderer, not a mock rendering. Existing volume fraction clipping, geometry, animation, permanent icons and lock-screen restrictions unchanged. The numerical test below models the new shader's displacement on a synthetic boundary; it is not an Android GPU or device test.

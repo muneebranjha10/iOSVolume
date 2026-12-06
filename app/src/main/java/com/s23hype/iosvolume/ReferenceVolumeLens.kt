@@ -55,34 +55,58 @@ internal class ReferenceVolumeLens(private val density:Float) {
                 float2 n = safeNormal(float2(
                     sdBox(p+float2(0.7,0.0),h,radius)-sdBox(p-float2(0.7,0.0),h,radius),
                     sdBox(p+float2(0.0,0.7),h,radius)-sdBox(p-float2(0.0,0.7),h,radius)));
-                float band = clamp(1.0-dist/max(radius*0.95,1.0),0.0,1.0);
-                // Broaden the source circle-map displacement across the curved shoulder.
-                float bend = 0.62*circleMap(band)+0.38*band*band;
-                float2 direction = safeNormal(n+safeNormal(p)*0.32);
-                float2 cap = p-float2(h.x-radius,0.0);
-                float capWeight = (1.0-smoothstep(0.10,1.25,length(cap)/max(radius,1.0)))
-                    * smoothstep(-0.1,0.78,p.x/max(h.x,1.0));
-                float2 capNormal = safeNormal(cap+float2(radius*0.12,-radius*0.18));
-                // Sample beyond the filled region, including background just above
-                // the track. Only the *output* is clipped to the volume fraction.
-                float2 shift = direction*radius*(2.35+0.35*energy)*bend
-                    + capNormal*radius*0.65*capWeight
-                    + float2(flow*radius*0.12,0.0)*capWeight*energy;
+                // GlassLayer 1.3.0: circleMap over signed distance, with
+                // the surface normal plus radial depth term. Use a broad
+                // shoulder for the *filled lens*, rather than a thin rim.
+                float band = clamp(1.0-dist/max(radius,1.0),0.0,1.0);
+                float bend = circleMap(band);
+                float2 direction = safeNormal(n+safeNormal(p)*0.42);
+                float2 cap = (p-float2(h.x-radius,0.0))/max(radius,0.001);
+                // The rounded leading end is a second optical surface:
+                // a broad cap field, not a painted highlight. It bends real
+                // scene pixels from beyond the visible fill even at rest.
+                float capLength = length(cap);
+                float capWeight = smoothstep(-0.56,0.20,cap.x)
+                    * (1.0-smoothstep(0.96,1.10,capLength));
+                float2 capNormal = safeNormal(cap+float2(0.16,0.0));
+                float capSlope = smoothstep(0.10,0.60,capLength);
+                float2 edgeShift = direction*radius*(2.30+0.22*energy)*bend;
+                float2 capShift = capNormal*radius*(1.85+0.22*energy)*capSlope
+                    + float2(flow*radius*0.12,0.0)*energy;
+                // Mix rather than add, to keep sampling bounded and avoid
+                // double displacement at the edge of the cap.
+                float2 shift = mix(edgeShift,capShift,capWeight);
                 float2 q = coord+shift;
-                float splitAmount = radius*0.075*band*clamp(abs(n.x*n.y)*2.0,0.15,1.0);
-                float3 bent = spectral(q,direction*splitAmount);
-                float3 frost = float3(soft.eval(q).rgb);
-                float clearLip = clamp(band*0.9+capWeight*0.95,0.0,1.0);
-                float3 col = mix(bent,frost,0.73*(1.0-clearLip));
-                // Keep a subtle smoky body like the reference, with a clear optical edge.
-                col = mix(col,float3(0.18,0.18,0.19),clamp(tint*(1.0-clearLip*0.86),0.0,0.55));
-                float3 contrasted = clamp((col-float3(0.5))*(1.0+0.14*clearLip)+float3(0.5),0.0,1.0);
+                // Original GlassLayer chromatic displacement depends on
+                // the normalized signed corner product. Keep the split small.
+                float corner = (p.x/max(h.x,1.0))*(p.y/max(h.y,1.0));
+                float2 split = shift*0.065*corner;
+                float3 bent = spectral(q,split);
+                // Five lightly filtered sharp samples retain scene edges but
+                // avoid a harsh pixel-sharp cutout at the optical shoulder.
+                float k = max(0.5,pixel*0.65);
+                float3 detail = bent*0.72
+                    + float3(sharp.eval(q+float2(k,0.0)).rgb)*0.07
+                    + float3(sharp.eval(q-float2(k,0.0)).rgb)*0.07
+                    + float3(sharp.eval(q+float2(0.0,k)).rgb)*0.07
+                    + float3(sharp.eval(q-float2(0.0,k)).rgb)*0.07;
+                // GlassBoard sharp/soft blending: soft center, clear cap and
+                // lip. Keep the unwarped body stable instead of smearing it.
+                float3 frost = float3(soft.eval(coord).rgb);
+                float clearLip = max(smoothstep(0.28,0.92,band)*0.78,capWeight*0.97);
+                float3 col = mix(frost,detail,0.16+0.84*clearLip);
+                // Neutral smoke, no fixed white reflection patch. Its color
+                // and position must be driven by the captured scene.
+                float luma = dot(col,float3(0.2126,0.7152,0.0722));
+                col = mix(float3(luma),col,0.76+0.24*clearLip);
+                col = mix(col,float3(0.21,0.21,0.22),clamp(tint*(1.0-clearLip*0.94),0.0,0.55));
+                float3 contrasted = clamp((col-float3(0.5))*(1.0+0.09*clearLip)+float3(0.5),0.0,1.0);
                 col = mix(col,contrasted,clearLip);
                 float rim = 1.0-smoothstep(0.2*pixel,1.15*pixel,dist);
                 float wet = smoothstep(0.0,0.07,band)*(1.0-smoothstep(0.60,1.0,band));
                 float light = clamp(dot(n,normalize(float2(-0.32,-0.95))),0.0,1.0);
                 float bounce = clamp(dot(n,normalize(float2(0.45,0.88))),0.0,1.0);
-                float spec = (rim*(0.12+0.32*light+0.16*bounce)+wet*0.055*light)*reflection;
+                float spec = (rim*(0.065+0.20*light+0.10*bounce)+wet*0.035*light)*reflection;
                 col = clamp(col+float3(spec)-float3(wet*0.045*bounce),0.0,1.0);
                 return half4(half3(col*coverage),half(coverage));
             }
@@ -111,7 +135,7 @@ internal class ReferenceVolumeLens(private val density:Float) {
             sh.setFloatUniform("pixel",density.coerceAtLeast(.5f))
             paint.color=Color.WHITE;paint.alpha=(visibility.coerceIn(0f,1f)*255f).toInt();paint.shader=sh
             c.drawRect(box,paint)
-            status="Primary GPU refraction drawn";true
+            status="Wide-cap GPU refraction drawn";true
         }catch(e:Throwable){
             disabled=true;status="GPU draw failed";Log.e("iOSVolume","Reference lens GPU draw failed",e);false
         }finally{paint.shader=null}

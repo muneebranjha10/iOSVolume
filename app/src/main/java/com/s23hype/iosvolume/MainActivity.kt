@@ -554,7 +554,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.1.7  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.1.8  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -700,7 +700,7 @@ class MainActivity : Activity() {
         }
         landscapeReferencePreview=PositionPreview(this,true,volumeDemo=true){}
         landscapeExact.addView(landscapeReferencePreview,LinearLayout.LayoutParams(-1,dp(200)))
-        landscapeExact.addView(text("Live animated sample scene · drag the glass slider to test volume motion. Real screen capture runs only in the system HUD.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(text("Optical calibration scene · drag across the light/dark boundary. A working lens bends the scene inside the fill. This preview uses the same renderer; real screen capture runs only in the system HUD.",12f,0xffaab7ca.toInt()))
         landscapeExact.addView(action("Test real volume HUD"){val audio=getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager;audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,android.media.AudioManager.ADJUST_SAME,android.media.AudioManager.FLAG_SHOW_UI)},LinearLayout.LayoutParams(-1,dp(48)))
         landscapeExact.addView(action("Play animation"){landscapeReferencePreview.playDemo()},LinearLayout.LayoutParams(-1,dp(48)))
         startup=GlassChoice(this,listOf("Thin first","Full first")){update(settings.copy(thinFirst=it==0))}
@@ -830,7 +830,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.1.7",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.1.8",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -1063,12 +1063,27 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             val bw=if(landscapeDisplay)320 else 160;val bh=if(landscapeDisplay)160 else 320
             val bitmap=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888)
             val canvas=Canvas(bitmap);val brush=Paint(Paint.ANTI_ALIAS_FLAG)
+            if(settings.exactLandscapeMode && landscapeDisplay){
+                // High-contrast moving calibration scene: actual shader input,
+                // not an illustration of the result. A light/dark boundary
+                // must bend through the lens as the volume moves.
+                canvas.drawColor(0xff96a9b0.toInt())
+                brush.color=0xff252729.toInt()
+                val edge=Path().apply{moveTo(0f,bh*.76f);lineTo(bw*.66f,0f);lineTo(bw.toFloat(),0f);lineTo(bw.toFloat(),bh.toFloat());lineTo(0f,bh.toFloat());close()}
+                canvas.drawPath(edge,brush)
+                brush.color=0xff7c6253.toInt()
+                val lower=Path().apply{moveTo(bw*.49f,bh.toFloat());lineTo(bw.toFloat(),bh*.38f);lineTo(bw.toFloat(),bh.toFloat());close()}
+                canvas.drawPath(lower,brush)
+                brush.color=0x40ffffff;brush.strokeWidth=1f
+                for(i in 0..8){val y=bh*(.78f+i*.026f);canvas.drawLine(0f,y,bw*.36f,y-bh*.36f,brush)}
+            }else{
             brush.shader=LinearGradient(0f,0f,bw.toFloat(),bh.toFloat(),intArrayOf(0xff25395b.toInt(),0xff746580.toInt(),0xff284f5c.toInt()),null,Shader.TileMode.CLAMP)
             canvas.drawRect(0f,0f,bw.toFloat(),bh.toFloat(),brush);brush.shader=null
             brush.color=0xff769aca.toInt();canvas.drawCircle(bw*.25f,bh*.25f,bw*.33f,brush)
             brush.color=0xffb184b8.toInt();canvas.drawCircle(bw*.75f,bh*.73f,bw*.35f,brush)
             brush.color=0x65e5f3ff;brush.strokeWidth=2f
             for(i in -4..10){val x=i*bw*.19f;canvas.drawLine(x,0f,x+bw*.65f,bh.toFloat(),brush)}
+            }
             previewBitmap=bitmap;wallpaper=previewShader(bitmap)
         }
         val radius=if(settings.sliderTheme!=2 || settings.liquidBlur || settings.safeGlass)settings.blurRadiusDp else 0
