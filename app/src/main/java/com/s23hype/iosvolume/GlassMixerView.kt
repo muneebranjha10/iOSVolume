@@ -175,9 +175,10 @@ internal class GlassMixerView(
     private var heavyGlass=appSettings.glassStrength==1
     private var liquidBlur=appSettings.liquidBlur && appSettings.blurRadiusDp>0
     private val morphLens=LiquidMaterial(d)
+    private val referenceTrack=LandscapeGlassRenderer(d)
     private val edgeGlow=EdgeGlow(d)
     private fun configureOptics(settings:VolumeSettings){
-        materialLens.configure(settings);morphLens.configure(settings);edgeGlow.configure(settings)
+        materialLens.configure(settings);morphLens.configure(settings);edgeGlow.configure(settings);referenceTrack.configure(settings)
         trackLenses.forEach{it.configure(settings)};appLenses.forEach{it.configure(settings)}
         liquidBlur=settings.liquidBlur && settings.blurRadiusDp>0
     }
@@ -496,7 +497,11 @@ internal class GlassMixerView(
         val glowAmount=1f-.76f*a
         val glowLevel=mix(originVolume,drawn[0],a).coerceIn(0f,1f)
         edgeGlow.halo(c,drawBox,corner,horizontalBar,glowAmount,1f,glowLevel,0f)
-        glass(c,drawBox,corner,0,Color.argb(175,25,26,33),255)
+        if(palette.exactLandscapeMode && horizontalBar){
+            // Fade in the mixer panel behind the reference row, without
+            // replacing its clear optical material in the first/last frames.
+            if(a>.001f)glass(c,drawBox,corner,0,Color.argb(175,25,26,33),(a*255).toInt())
+        }else glass(c,drawBox,corner,0,Color.argb(175,25,26,33),255)
         edgeGlow.rim(c,drawBox,corner,horizontalBar,glowAmount,1f,glowLevel,0f)
         shaderDirty=false
         val transform=c.save()
@@ -548,7 +553,10 @@ internal class GlassMixerView(
             val f=if(i==0)mix(originVolume,drawn[i],a).coerceIn(0f,1f) else drawn[i].coerceIn(0f,1f)
             val alpha=(appear*255).toInt()
             if(horizontalBar){
-                drawHorizontalRow(c,r,i,f,alpha)
+                if(i==0 && palette.exactLandscapeMode){
+                    referenceTrack.drawTrack(c,r,r.height()/96f,f,levels[0],appear,elastic,stretchVelocity[i],
+                        blurredBackdrop,backdrop,if(active==i)1f else 0f)
+                }else drawHorizontalRow(c,r,i,f,alpha)
             }else if(i!=4) {
                 val rad=r.width()*.5f
                 // Same capsule treatment as the original volume panel: clear lens,

@@ -309,8 +309,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         titleVisible=full;start()
     }
     fun currentShape():RectF = RectF(shape)
-    fun restingShape(value:Float, windowWidth:Int):RectF {
-        if(palette.exactLandscapeMode)return LandscapeGlassGeometry.layout(RectF(0f,0f,windowWidth.toFloat(),height.toFloat()),1f,palette.landscapeShowRouteButton,palette.landscapeShowLabel).track
+    fun restingShape(value:Float, windowWidth:Int, windowHeight:Int=height):RectF {
+        if(palette.exactLandscapeMode)return LandscapeGlassGeometry.layout(RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),1f,palette.landscapeShowRouteButton,palette.landscapeShowLabel,value,anchorX=horizontalAnchor,anchorY=horizontalVerticalAnchor,compact=palette.compactSize).track
         if(palette.exactIosBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),dp(if(horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f)}
         if(horizontalBar && palette.portraitLandscape)return RectF().also{ClassicLandscapeGeometry.shape(it,d,dp(100f),value,1f,1f,0f,0f,horizontalVerticalAnchor,palette.compactSize)}
         if(horizontalBar){val w=dp(if(palette.compactSize)156f else 170f);val h=dp(if(palette.compactSize)52f else 58f);val cx=windowWidth/2f;val cy=ClassicLandscapeGeometry.edgeCenter(dp(80f),h,1f,horizontalVerticalAnchor,d);return RectF(cx-w/2f,cy-h/2f,cx+w/2f,cy+h/2f)}

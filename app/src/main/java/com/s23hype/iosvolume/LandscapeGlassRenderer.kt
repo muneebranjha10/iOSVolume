@@ -25,7 +25,11 @@ internal object LandscapeGlassGeometry {
         val track=RectF()
         HorizontalHudMotion.shape(track,u,204f*u,h,level.coerceIn(0f,1f),1f,reveal.coerceIn(0f,1f),
             stretch.coerceIn(-1f,1f),hold,anchorX,anchorY,exiting,compact)
-        track.offset(left+(if(labelVisible)68f*u else 0f),slot.top)
+        // Match the physical top/bottom edge at the position endpoints.
+        // The shared normal bar intentionally adds an 8dp breathing gap.
+        // Remove that gap only for this reference profile, not the normal bar.
+        val edgeCorrection=8f*u*(2f*anchorY.coerceIn(0f,1f)-1f)
+        track.offset(left+(if(labelVisible)68f*u else 0f),slot.top+edgeCorrection)
         val gap=8f*u
         val route=if(routeVisible)RectF(track.right+gap,track.top,track.right+gap+track.height(),track.bottom)else RectF()
         return Layout(track,route,left+4f*u,u*58f/96f)
@@ -102,7 +106,49 @@ internal class LandscapeGlassRenderer(private val density:Float){
         val vis=reveal.coerceIn(0f,1f)
         val geo=LandscapeGlassGeometry.layout(slot,vis,cfg.landscapeShowRouteButton,cfg.landscapeShowLabel,level,stretch*cfg.motionFactor(cfg.stretchAmount),engaged,cfg.landscapePositionX,cfg.landscapeY,exiting,cfg.compactSize)
         if(vis<.003f)return geo
-        val u=geo.unit;val bar=geo.track
+        val bar=geo.track
+        drawTrack(c,bar,geo.unit,level,target,vis,stretch,velocity,blurred,sharp,engaged)
+        val bg=if(cfg.landscapeLiveBlur)blurred else null
+        val intensity=(cfg.landscapeGlassIntensity/100f).coerceIn(0f,2f)
+        val reflection=(cfg.landscapeReflectionStrength/100f).coerceIn(0f,2f)
+        val white=color(vis*247f,250,250,251)
+        val iconScale=bar.height()/96f
+        text.textAlign=Paint.Align.LEFT
+        if(cfg.landscapeShowLabel){
+            text.textSize=8f*iconScale;text.color=color(vis*220f,250,250,251)
+            c.drawText("Volume",geo.labelX,bar.centerY()-3f*iconScale,text)
+            text.textSize=15f*iconScale;text.color=white
+            c.drawText("Slider",geo.labelX,bar.centerY()+12f*iconScale,text)
+        }
+        val route=geo.route
+        if(!route.isEmpty){
+            frostedTrack(c,route,bg,vis,intensity,reflection,pressed)
+            val x=route.centerX();val y=route.centerY();val k=route.height()/96f
+            paint.shader=null;paint.style=Paint.Style.FILL
+            paint.color=color(vis*(if(pressed)62f else 32f),255,255,255)
+            c.drawCircle(x,y,route.height()*.24f,paint)
+            // Reference audio-route mark: concentric broadcast arcs and
+            // a filled triangular emitter, independently scaled in a 24-unit box.
+            val save=c.save();c.translate(x,y);c.scale(k,k)
+            paint.color=white;paint.style=Paint.Style.STROKE;paint.strokeCap=Paint.Cap.ROUND;paint.strokeJoin=Paint.Join.ROUND;paint.strokeWidth=2.35f
+            c.drawArc(-10.6f,-11f,10.6f,10.2f,128f,284f,false,paint)
+            c.drawArc(-6.6f,-7f,6.6f,6.2f,135f,270f,false,paint)
+            paint.style=Paint.Style.FILL;path.reset();path.moveTo(0f,0f);path.lineTo(-5.4f,9.4f);path.lineTo(5.4f,9.4f);path.close();c.drawPath(path,paint)
+            c.restoreToCount(save)
+        }
+        if(liveHud && opticalStatus!=lastReportedStatus){
+            lastReportedStatus=opticalStatus
+            android.util.Log.i("iOSVolume","Landscape optics: "+opticalStatus+
+                "; hw="+c.isHardwareAccelerated+"; sharp="+(sharp!=null)+"; soft="+(blurred!=null))
+        }
+        return geo
+    }
+    /** Shared reference track: the expanded mixer must not replace the primary
+     * media lens with the standard solid fill during its opening/closing morph. */
+    fun drawTrack(c:Canvas,bar:RectF,unit:Float,level:Float,target:Float,vis:Float,
+                  stretch:Float,velocity:Float,blurred:Shader?,sharp:Shader?,engaged:Float=0f){
+        if(bar.isEmpty || vis<.003f)return
+        val u=unit
         val intensity=(cfg.landscapeGlassIntensity/100f).coerceIn(0f,2f)
         val reflection=(cfg.landscapeReflectionStrength/100f).coerceIn(0f,2f)
         // Never substitute the sharp frame for the blurred outer track.
@@ -161,33 +207,6 @@ internal class LandscapeGlassRenderer(private val density:Float){
         speaker.draw(c,ix,bar.centerY(),iconScale*.88f,progress,white,AudioGlyph.SPEAKER)
         text.color=white;text.textAlign=Paint.Align.LEFT;text.textSize=16f*iconScale
         if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+68f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
-        if(cfg.landscapeShowLabel){
-            text.textSize=8f*iconScale;text.color=color(vis*220f,250,250,251)
-            c.drawText("Volume",geo.labelX,bar.centerY()-3f*iconScale,text)
-            text.textSize=15f*iconScale;text.color=white
-            c.drawText("Slider",geo.labelX,bar.centerY()+12f*iconScale,text)
-        }
-        val route=geo.route
-        if(!route.isEmpty){
-            frostedTrack(c,route,bg,vis,intensity,reflection,pressed)
-            val x=route.centerX();val y=route.centerY();val k=route.height()/96f
-            paint.shader=null;paint.style=Paint.Style.FILL
-            paint.color=color(vis*(if(pressed)62f else 32f),255,255,255)
-            c.drawCircle(x,y,route.height()*.24f,paint)
-            // Reference audio-route mark: concentric broadcast arcs and
-            // a filled triangular emitter, independently scaled in a 24-unit box.
-            val save=c.save();c.translate(x,y);c.scale(k,k)
-            paint.color=white;paint.style=Paint.Style.STROKE;paint.strokeCap=Paint.Cap.ROUND;paint.strokeJoin=Paint.Join.ROUND;paint.strokeWidth=2.35f
-            c.drawArc(-10.6f,-11f,10.6f,10.2f,128f,284f,false,paint)
-            c.drawArc(-6.6f,-7f,6.6f,6.2f,135f,270f,false,paint)
-            paint.style=Paint.Style.FILL;path.reset();path.moveTo(0f,0f);path.lineTo(-5.4f,9.4f);path.lineTo(5.4f,9.4f);path.close();c.drawPath(path,paint)
-            c.restoreToCount(save)
-        }
-        if(liveHud && opticalStatus!=lastReportedStatus){
-            lastReportedStatus=opticalStatus
-            android.util.Log.i("iOSVolume","Landscape optics: "+opticalStatus+
-                "; hw="+c.isHardwareAccelerated+"; sharp="+(sharp!=null)+"; soft="+(blurred!=null))
-        }
-        return geo
     }
+
 }

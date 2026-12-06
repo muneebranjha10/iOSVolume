@@ -906,7 +906,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             mixer=view; mixerClosing=false; ignoreOpeningTouch=fromTouch
             view.onRenderFailure={if(!closed && mixer===view){if(nativeExpanded)dialog.dismiss() else restoreCapsule(true)}}
             val target=planned()
-            if(source.isEmpty) source.set(old.restingShape(volume(),planned(true).width()))
+            if(source.isEmpty) source.set(old.restingShape(volume(),planned(true).width(),planned(true).height()))
             val actual=IntArray(2);root.getLocationOnScreen(actual)
             source.offset((oldXY[0]-(if(stableSurface)actual[0]else target.left)).toFloat(),(oldXY[1]-(if(stableSurface)actual[1]else target.top)).toFloat())
             view.setOrigin(source,old.displayedLevel())
@@ -972,7 +972,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         main.removeCallbacks(mixerTimeout)
         val target=planned(true);val current=planned()
         capsule?.let { old ->
-            val rect=old.restingShape(volume(),target.width())
+            val rect=old.restingShape(volume(),target.width(),target.height())
             if(stableSurface)rect.offset(old.left.toFloat(),old.top.toFloat())
             else rect.offset((target.left-current.left).toFloat(),(target.top-current.top).toFloat())
             view.setOrigin(rect,volume())
@@ -1239,9 +1239,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         // Horizontal HUD in either orientation is edge-anchored, not inset-anchored.
         // Keyguard continues using its native OEM window without attribute changes.
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
-        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
+        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
         if(settings.horizontalBar){
-            val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
+            val referenceSlot=if(settings.exactLandscapeMode)LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)else null
+            val sw=referenceSlot?.width() ?: px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=referenceSlot?.height() ?: px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
             val x=settings.landscapePositionX;val y=settings.landscapeY
             val slotLeft=bounds.left+((bounds.width()-sw)*x).toInt()
@@ -1308,7 +1309,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val morphing=mixer?.isMorphing()==true
             val optical=if(forMixer)appearance.resolvedMixerTheme==2 || (appearance.sliderTheme==2 && morphing) else appearance.sliderTheme==2
             val normalBlur=if(forMixer)appearance.resolvedMixerTheme!=2 || (appearance.sliderTheme!=2 && morphing) else appearance.sliderTheme!=2
-            val landscapeHud=appearance.exactLandscapeMode && !forMixer
+            val landscapeHud=appearance.exactLandscapeMode
             val needsBlur=if(landscapeHud)appearance.landscapeLiveBlur else normalBlur || (optical && ((appearance.liquidBlur && blurDp>0) || appearance.safeGlass))
             // Capture enough neighboring pixels for the blur and stronger lens distortion.
             val baseMargin=if(morphing)32f else 18f

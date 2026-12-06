@@ -168,7 +168,7 @@ assert 'if(landscape && resolved.exactLandscapeMode)' in s
 assert 'settings.copy(exactLandscapeMode=checked)' in activity
 assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}' in capsule
 assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
-assert 'LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)' in module
+assert 'LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)' in module
 assert 'if(locked())source.copy(exactLandscapeMode=false)' in module
 assert 'showSystemOutputSwitcher()' in module
 assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
@@ -291,3 +291,14 @@ assert 'settings.copy(landscapeShowRouteButton=checked)' in activity
 assert 'settings.copy(landscapeShowLabel=checked)' in activity
 assert 'iconScale*.88f' in land
 print('PASS: independent landscape decorations, number toggle and permanent speaker')
+
+assert 'val edgeCorrection=8f*u*(2f*anchorY.coerceIn(0f,1f)-1f)' in land
+assert 'referenceTrack.drawTrack(c,r' in mixer and 'referenceTrack.configure(settings)' in mixer
+assert 'old.restingShape(volume(),target.width(),target.height())' in module
+assert 'val landscapeHud=appearance.exactLandscapeMode' in module
+assert 'fun drawTrack(c:Canvas,bar:RectF' in land
+for y in [0,.5,1]:
+    h,slot=58,80
+    center=(h/2+8)*(1-y)+(slot-h/2-8)*y+8*(2*y-1)
+    assert abs((center-h/2)-(slot-h)*y)<1e-6
+print('PASS: reference edge endpoints and shared optical mixer primary')
