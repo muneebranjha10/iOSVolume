@@ -243,3 +243,14 @@ assert 'referenceLens.draw(' in land and 'val optical=primary || imported' in la
 assert 'if(liveHud && opticalStatus!=lastReportedStatus)' in land
 assert 'liveHud=!previewBackdrop' in capsule and 'Landscape capture accepted:' in module
 print('PASS: primary reference optics, capture status and explicit fallback diagnostics')
+
+# Reference optics must never inherit the standard bar compatibility bypass.
+assert 'cfg.safeGlass' not in land
+assert 'liquidBlur=false,safeGlass=false' in land
+assert 'cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null' in land
+assert 'fun visibleGroups(page:Int)' in activity and 'portraitStyleGroup->!previewLandscape' in activity
+assert 'landscapeStyleGroup,landscapeGlassGroup->previewLandscape' in activity
+assert 'standardExactGroup->!editingExactLandscape()' in activity
+assert 'Restore live Liquid Glass' in activity and 'refreshLayoutScope()' in activity
+assert 'opticsPreview.applySettings(settings.copy(exactLandscapeMode=false)' in activity
+print('PASS: independent landscape refraction gate and orientation-scoped settings')

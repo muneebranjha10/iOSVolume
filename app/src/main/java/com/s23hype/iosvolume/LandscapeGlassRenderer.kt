@@ -51,7 +51,9 @@ internal class LandscapeGlassRenderer(private val density:Float){
     private var cfg=VolumeSettings()
     fun configure(settings:VolumeSettings){
         cfg=settings
-        fallbackLens.configure(settings.copy(volumeTheme=2,bodyRefraction=false,refractionPercent=145,reflectionPercent=settings.landscapeReflectionStrength,liquidBlur=false))
+        // Standard-bar compatibility remains a separate preference. This profile
+        // uses its own Liquid Fill switch to opt out of GPU optics.
+        fallbackLens.configure(settings.copy(volumeTheme=2,bodyRefraction=false,refractionPercent=145,reflectionPercent=settings.landscapeReflectionStrength,liquidBlur=false,safeGlass=false))
     }
     private fun color(a:Float,r:Int,g:Int,b:Int)=Color.argb(a.roundToInt().coerceIn(0,255),r,g,b)
     private fun material(c:Canvas,box:RectF,source:Shader?,vis:Float,intensity:Float,pressed:Boolean=false){
@@ -126,15 +128,15 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 val opticalSource=source
                 val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
                 val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
-                val primary=cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val primary=cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.32f*intensity)
-                val imported=!primary && cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val imported=!primary && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     fullLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.17f*intensity)
-                val pillFallback=!primary && !imported && cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val pillFallback=!primary && !imported && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     glassFill.draw(c,inner,opticalSource,softSource,vis,.72f,1f,1f,.48f,reflection*.88f,morphEnergy,tint,lensMode=1f,flow=flow)
-                val optical=primary || imported || pillFallback || (cfg.landscapeLiquidFill && !cfg.safeGlass && opticalSource!=null && softSource!=null &&
+                val optical=primary || imported || pillFallback || (cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     fallbackLens.draw(c,paint,inner,rr,opticalSource,(vis*255).toInt(),0x30282828,volumeOptics=true,heavy=true,softSource=softSource))
-                opticalStatus=when{cfg.safeGlass->"Compatibility mode (refraction bypassed)";!cfg.landscapeLiquidFill->"Liquid fill disabled";!cfg.landscapeLiveBlur->"Live blur disabled";source==null->"Waiting for sharp + blurred backdrop";primary->"Primary GPU refraction drawn";imported->"Full GlassBoard fallback: "+referenceLens.status;optical->"Alternate optical fallback: "+referenceLens.status;else->"No GPU lens: "+referenceLens.status}
+                opticalStatus=when{!cfg.landscapeLiquidFill->"Liquid fill disabled";!cfg.landscapeLiveBlur->"Live blur disabled";source==null->"Waiting for sharp + blurred backdrop";primary->"Primary GPU refraction drawn";imported->"Full GlassBoard fallback: "+referenceLens.status;optical->"Alternate optical fallback: "+referenceLens.status;else->"No GPU lens: "+referenceLens.status}
                 if(!optical && bg!=null){paint.color=Color.WHITE;paint.alpha=(vis*230).toInt();paint.shader=bg;c.drawRoundRect(inner,rr,rr,paint);paint.shader=null}
                 if(!optical){paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)}
                 if(!optical && bg!=null && cfg.landscapeLiquidFill && reflection>0f){

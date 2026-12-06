@@ -46,6 +46,46 @@ class MainActivity : Activity() {
     private lateinit var portraitStyle:GlassChoice
     private lateinit var previewOrientation:GlassChoice
     private var previewLandscape=false
+    private lateinit var portraitStyleGroup:View
+    private lateinit var landscapeStyleGroup:View
+    private lateinit var landscapeGlassGroup:View
+    private lateinit var standardExactGroup:View
+    private val standardBehaviorRows=ArrayList<View>()
+    private val standardRefinementRows=ArrayList<View>()
+    private fun editingExactLandscape()=previewLandscape && settings.exactLandscapeMode
+    private fun visibleGroups(page:Int):List<View>{
+        val groups=pageGroups[page].orEmpty()
+        if(page!=3)return groups
+        return groups.filter{group->
+            when(group){
+                portraitStyleGroup->!previewLandscape
+                landscapeStyleGroup,landscapeGlassGroup->previewLandscape
+                standardExactGroup->!editingExactLandscape()
+                else->true
+            }
+        }
+    }
+    private fun refreshLayoutScope(){
+        if(!::portraitStyleGroup.isInitialized || !::landscapeGlassGroup.isInitialized)return
+        val standard=!editingExactLandscape()
+        standardBehaviorRows.forEach{it.visibility=if(standard)View.VISIBLE else View.GONE}
+        standardRefinementRows.forEach{it.visibility=if(standard)View.VISIBLE else View.GONE}
+        barStyle.isEnabled=standard
+        barStyle.alpha=if(standard)1f else .5f
+        for(i in 0 until barStyle.childCount)barStyle.getChildAt(i).isEnabled=standard
+        if(currentPage==3){
+            val visible=visibleGroups(3)
+            for(group in pageGroups[3].orEmpty()){
+                val show=group in visible
+                if(!show){group.animate().cancel();group.visibility=View.GONE}
+                else if(group.visibility!=View.VISIBLE){
+                    group.animate().cancel();group.alpha=1f;group.translationX=0f;group.translationY=0f
+                    group.scaleX=1f;group.scaleY=1f;group.visibility=View.VISIBLE
+                }
+            }
+            if(!previewLandscape)landscapeReferencePreview.stopDemo()
+        }
+    }
     private fun previewSettings()=settings.forDisplay(previewLandscape)
     private fun horizontalPosition(x:Float)=if(previewLandscape)settings.copy(landscapeX=x)else settings.copy(portraitX=x)
     private fun verticalPosition(y:Float)=if(!previewSettings().horizontalBar)settings.copy(height=y)else if(previewLandscape)settings.copy(landscapeY=y)else settings.copy(portraitY=y)
@@ -248,7 +288,9 @@ class MainActivity : Activity() {
         chooseApps.alpha=if(settings.appVolume)1f else .45f
         chooseApps.text="${tr("Choose apps")} · ${settings.appPackages.size}"
         preview.applySettings(previewConfig.copy(thinFirst=previewConfig.thinFirst && !previewConfig.keepFull),animate,previewLandscape)
-        opticsPreview.applySettings(previewConfig.copy(thinFirst=false),animate,previewLandscape)
+        // The Appearance page edits the standard material, not the independent landscape lens.
+        opticsPreview.applySettings(settings.copy(exactLandscapeMode=false).forDisplay(previewLandscape).copy(thinFirst=false),animate,previewLandscape)
+        refreshLayoutScope()
         updating=false
     }
     private fun refreshMotionSandbox(){
@@ -434,7 +476,7 @@ class MainActivity : Activity() {
         hero.visibility=if(currentPage==0)View.VISIBLE else View.GONE
         menu.visibility=if(currentPage==0)View.VISIBLE else View.GONE
         footer.visibility=if(currentPage==0 || currentPage==5)View.VISIBLE else View.GONE
-        val visible=pageGroups[currentPage].orEmpty()
+        val visible=visibleGroups(currentPage)
         for(group in panels){group.animate().cancel();group.alpha=1f;group.translationY=0f;group.scaleX=1f;group.scaleY=1f;group.visibility=if(group in visible)View.VISIBLE else View.GONE}
         if(currentPage!=3){preview.stopDemo();landscapeReferencePreview.stopDemo()}
         if(currentPage!=6)motionSandbox.dispose() else resumeSandbox()
@@ -512,7 +554,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.1.6  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.1.7  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -523,6 +565,8 @@ class MainActivity : Activity() {
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
         appearance.addView(themeChoice,LinearLayout.LayoutParams(-1,dp(48)))
         val volumeAppearance=section("Volume appearance")
+        volumeAppearance.addView(text("Standard bars and mixer. Exact Landscape Glass has its own material controls.",12f,0xffaab7ca.toInt()))
+        volumeAppearance.addView(action("Exact Landscape Glass settings"){previewLandscape=true;render(false);showPage(3,true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8);bottomMargin=dp(10)})
         volumeAppearance.addView(text("Standalone volume bar",13f,0xffc7d1df.toInt()))
         sliderChoice=GlassChoice(this,listOf("Frosted","Live Blur","Liquid Glass")){update(settings.copy(volumeTheme=it))}
         volumeAppearance.addView(sliderChoice,LinearLayout.LayoutParams(-1,dp(48)).apply{topMargin=dp(8)})
@@ -580,7 +624,7 @@ class MainActivity : Activity() {
         colors.addView(action("Reset colors"){update(settings.copy(fillColor=VolumePalette.defaultFill,iconColor=0,glassTint=0,customGlow=0,cyan=false))},LinearLayout.LayoutParams(-1,dp(44)))
         safeGlass=Switch(this).apply{text=tr("Glass compatibility mode");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(safeGlass=checked))}}
         optics.addView(safeGlass,LinearLayout.LayoutParams(-1,dp(48)))
-        optics.addView(text("Use a simpler blurred glass renderer if optical effects are broken on your device.",12f,0xffaab7ca.toInt()))
+        optics.addView(text("Standard bars and mixer only. Does not turn off Exact Landscape Glass. Use Landscape liquid fill in Layout & motion to switch off that lens.",12f,0xffaab7ca.toInt()))
         val lighting=section("Edge glow")
         glowChoice=GlassChoice(this,listOf("Off","Ice","Aurora")){update(settings.copy(glowStyle=it))}
         lighting.addView(glowChoice,LinearLayout.LayoutParams(-1,dp(46)))
@@ -593,6 +637,7 @@ class MainActivity : Activity() {
         previewLandscape=savedInstanceState?.getBoolean("preview_landscape") ?: (resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
         previewOrientation=GlassChoice(this,listOf("Portrait","Landscape")){if(!updating){previewLandscape=it==1;render(false)}}
         position.addView(previewOrientation,LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
+        position.addView(text("Choose which orientation to edit. Only that orientation's style controls are shown below.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2))
         preview=PositionPreview(this){next->
             val changed=if(!previewSettings().horizontalBar)settings.copy(right=next.right,height=next.height)
             else if(previewLandscape)settings.copy(landscapeX=next.landscapeX,landscapeY=next.landscapeY)
@@ -627,19 +672,23 @@ class MainActivity : Activity() {
             })
         }
         position.addView(height,LinearLayout.LayoutParams(-1,dp(40)))
-        val behavior=section("Volume behavior")
-        behavior.addView(text("Portrait volume style",13f,0xffc7d1df.toInt()))
+        val portraitLayout=section("Portrait volume style")
+        portraitStyleGroup=portraitLayout
         portraitStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating)changeBarStyle(false,it)}
-        behavior.addView(portraitStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8);bottomMargin=dp(12)})
-        behavior.addView(text("Landscape volume style",13f,0xffc7d1df.toInt()))
-        barStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating)changeBarStyle(true,it)}
-        behavior.addView(barStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-        behavior.addView(text("Portrait and landscape styles and positions are independent. Select either preview to adjust its position.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(8)})
+        portraitLayout.addView(portraitStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        val landscapeLayout=section("Standard landscape style")
+        landscapeStyleGroup=landscapeLayout
+        barStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating && !editingExactLandscape())changeBarStyle(true,it)}
+        landscapeLayout.addView(barStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        landscapeLayout.addView(text("Used when Exact Landscape Glass is off. Your selected standard style stays saved.",12f,0xffaab7ca.toInt()))
+        val behavior=section("Shared volume behavior")
         val landscapeExact=section("Exact Landscape Glass")
+        landscapeGlassGroup=landscapeExact
         exactLandscapeSwitch=Switch(this).apply{text=tr("Enable Exact Landscape Glass");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating){previewLandscape=true;update(settings.copy(exactLandscapeMode=checked))}}}
         landscapeExact.addView(exactLandscapeSwitch,LinearLayout.LayoutParams(-1,dp(54)))
         landscapeExact.addView(text("Same height and opening/closing movement as the normal landscape bar. The track is live frosted glass; the entire filled region is a persistent optical lens.",12f,0xffaab7ca.toInt()))
-        landscapeExact.addView(text("Speaker, volume number and audio output are always visible. For real refraction, enable both glass options below and turn off Glass compatibility mode in Appearance.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(text("Independent landscape material. Enable both options below for live blur and refraction. Portrait compatibility mode cannot disable this lens.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(action("Restore live Liquid Glass"){update(settings.copy(exactLandscapeMode=true,landscapeLiveBlur=true,landscapeLiquidFill=true,landscapeGlassIntensity=100,landscapeReflectionStrength=100))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         listOf("Landscape live blur","Landscape liquid fill").forEachIndexed{i,name->
             val toggle=Switch(this).apply{text=tr(name);setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(if(i==0)settings.copy(landscapeLiveBlur=checked)else settings.copy(landscapeLiquidFill=checked))}}
             landscapeOptionSwitches.add(toggle);landscapeExact.addView(toggle,LinearLayout.LayoutParams(-1,dp(52)))
@@ -661,6 +710,7 @@ class MainActivity : Activity() {
         stepHaptics=Switch(this).apply{text=tr("Volume step haptics");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(stepHaptics=checked))}}
         batteryGlass=Switch(this).apply{text=tr("Battery-friendly glass");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(batteryGlass=checked))}}
         listOf(keepFull,showPercent,stepHaptics,batteryGlass).forEach{behavior.addView(it,LinearLayout.LayoutParams(-1,dp(52)))}
+        standardBehaviorRows.addAll(listOf(startup,keepFull,showPercent))
         behavior.addView(text("Reduces backdrop sampling, not display refresh.",12f,0xffaab7ca.toInt()))
         behavior.addView(text("Panel visibility time",13f,0xffc7d1df.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
         hudDuration=GlassChoice(this,listOf("Default","3 seconds","5 seconds")){update(settings.copy(hudDuration=it))}
@@ -677,6 +727,7 @@ class MainActivity : Activity() {
         val callHint=text("Adds a separate Media slider to the expanded mixer when call volume is active.",12f,0xffaab7ca.toInt())
         behavior.addView(callHint)
         val exact=section("Exact iOS Bar")
+        standardExactGroup=exact
         exactIosSwitch=Switch(this).apply{text=tr("Exact iOS Bar");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(exactIosBar=checked))}}
         exact.addView(exactIosSwitch,LinearLayout.LayoutParams(-1,dp(52)))
         exactMaterialChoice=GlassChoice(this,listOf("Liquid Glass","Blur")){if(!updating)update(settings.copy(exactMaterial=it))}
@@ -698,8 +749,11 @@ class MainActivity : Activity() {
         ios.addView(pressDepthSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});pressDepthSwitch.minHeight=dp(52)
         darkRimSwitch=Switch(this).apply{text=tr("Subtle dark border");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(darkRim=checked))}}
         ios.addView(darkRimSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});darkRimSwitch.minHeight=dp(52)
-        ios.addView(action("Enable all refinements"){update(settings.copy(compactSize=true,bodyRefraction=true,fluidMotion=true,holdExpand=true,volumeTitle=true,pressDepth=true,darkRim=true))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-        ios.addView(action("Disable all refinements"){update(settings.copy(compactSize=false,bodyRefraction=false,fluidMotion=false,holdExpand=false,volumeTitle=false,pressDepth=false,darkRim=false))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        val enableRefinements=action("Enable all refinements"){update(settings.copy(compactSize=true,bodyRefraction=true,fluidMotion=true,holdExpand=true,volumeTitle=true,pressDepth=true,darkRim=true))}
+        val disableRefinements=action("Disable all refinements"){update(settings.copy(compactSize=false,bodyRefraction=false,fluidMotion=false,holdExpand=false,volumeTitle=false,pressDepth=false,darkRim=false))}
+        ios.addView(enableRefinements,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        ios.addView(disableRefinements,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
+        standardRefinementRows.addAll(listOf(bodyRefractionSwitch,holdExpandSwitch,volumeTitleSwitch,darkRimSwitch,enableRefinements,disableRefinements))
         val animations=section("Animation style")
         motion=GlassChoice(this,listOf("Classic","Wave","Particles")){update(settings.copy(motion=it));preview.playDemo()}
         animations.addView(motion,LinearLayout.LayoutParams(-1,dp(48)))
@@ -776,7 +830,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.1.6",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.1.7",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -785,7 +839,7 @@ class MainActivity : Activity() {
         body.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(20)})
         pageGroups[1]=mutableListOf(appearance,volumeAppearance,presets,optics)
         pageGroups[2]=mutableListOf(colors,lighting)
-        pageGroups[3]=mutableListOf(position,behavior,landscapeExact,exact,ios,animations)
+        pageGroups[3]=mutableListOf(position,portraitLayout,landscapeLayout,landscapeExact,behavior,exact,ios,animations)
         pageGroups[4]=mutableListOf(visibility,apps)
         pageGroups[5]=mutableListOf(about)
         pageGroups[6]=mutableListOf(studio,advanced,motionPresets)

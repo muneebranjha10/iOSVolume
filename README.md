@@ -1,4 +1,4 @@
-# iOSVolume — 1.1.6
+# iOSVolume — 1.1.7
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -101,3 +101,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.1.6: ReferenceVolumeLens is a compact primary AGSL lens using the supplied GlassLayer circle-map and seven spectral samples with GlassBoard sharp/soft frost and wet-rim blending. Broader shoulder displacement samples real neighboring backdrop pixels; refraction remains active at rest and is clipped to the exact animated fill. The previous full and pill shaders are retained as fallbacks. Logs distinguish real HUD primary shader, fallback, missing capture, compatibility mode and software canvas. First valid capture logs texture dimensions only, not image data. Existing height, animation, permanent icons and lock-screen capture restrictions preserved. Requires real-device validation.
+
+
+1.1.7: Exact Landscape Glass no longer inherits the standard bar/mixer compatibility bypass. Its existing live blur and liquid fill toggles explicitly control its own optical renderer; actual GPU failures still use the existing fallback. The standard compatibility preference remains saved and unchanged. Layout & motion now displays only the selected orientation's style controls, hides standard-only controls while editing the special landscape profile, and labels shared controls. Appearance links directly to the independent landscape settings and previews standard material. One-tap Restore live Liquid Glass restores landscape-only optics. No new settings schema or capture permissions. Physical-device optical validation still required.
