@@ -557,7 +557,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val geometry=LandscapeGlassGeometry.layout(RectF(0f,0f,width.toFloat(),height.toFloat()),shown.coerceIn(0f,1f),palette.landscapeShowRouteButton,palette.landscapeShowLabel,level,stretch*palette.motionFactor(palette.stretchAmount),holdSqueeze,horizontalAnchor,horizontalVerticalAnchor,showTarget==0f,palette.compactSize)
         if(e.actionMasked==MotionEvent.ACTION_DOWN){
             if(broken || showTarget==0f || shown<.12f)return false
-            if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y)){
+            if(geometry.route.contains(e.x,e.y)){
                 routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
             }
             if(!geometry.track.contains(e.x,e.y))return false

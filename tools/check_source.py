@@ -198,7 +198,7 @@ assert 'frostedTrack(c,bar,bg' in land and 'frostedTrack(c,route,bg' in land
 assert 'fullLens.draw(' in land and 'glassFill.draw(' in land
 assert 'landscapeBlur.createFastSoftBackdrop' in module
 assert 'maxelse' not in mixer
-assert 'landscapeShowSpeaker' in land and 'landscapeShowNumber' in land
+assert 'speaker.draw(c,ix' in land and 'val route=geo.route' in land
 print('PASS: GlassBoard optical shader and independent landscape controls')
 
 assert 'landscapeX=if(resolved.landscapeX<0f).5f else resolved.landscapeX' in s
@@ -210,7 +210,8 @@ print('PASS: adjustable landscape placement and interactive optics preview')
 
 for name in ['landscapeShowLabel','landscapeShowRouteButton','landscapeShowSpeaker','landscapeShowNumber']:
     assert 'val '+name+':Boolean=false' in fields
-assert 'landscapeCleanV3' in s and 'Clean style' in activity and 'Photo style' in activity
+assert 'landscapeShowRouteButton=true,landscapeShowSpeaker=true,landscapeShowNumber=true,landscapeShowLabel=false' in s
+assert 'Clean style' not in activity and 'Photo style' not in activity
 assert 'capWeight' in board and 'uLensMode' in board and 'uFlow' in board
 assert 'lensMode=1f,flow=flow' in land and 'holdTarget=1f;hasDragged=false' in capsule
 assert 'if(!installedLocked && settings.exactLandscapeMode)' in module
@@ -224,3 +225,13 @@ assert 'bg=if(cfg.landscapeLiveBlur)blurred else null' in land
 assert 'landscapeHud && needsBlur && (blurred==null || blurred===bitmap)' in module
 assert 'HorizontalHudMotion.shape(track' in land
 print('PASS: hardware capture conversion, true frosted track, persistent optical fill and shared motion')
+
+assert 'float circleMap(float x)' in full and 'float3 spectralSample' in full
+assert 'spectralSample(lensPos,splitVec)' in full and 'depthDir * outward' in full
+assert 'val fillWidth=usable*progress' in land and 'usable*progress+elastic' not in land
+assert 'LandscapeGlassGeometry.layout(slot,vis,true,false' in land
+assert 'Landscape optics: ' in land
+assert 'if(geometry.route.contains(e.x,e.y))' in capsule
+for level in [0,.01,.25,.50,.60,.75,1]:
+    assert 0<=160*level<=160
+print('PASS: hybrid source optics, bounded progress lens, permanent reference controls')

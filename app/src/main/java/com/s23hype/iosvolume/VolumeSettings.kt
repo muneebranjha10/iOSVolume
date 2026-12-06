@@ -19,6 +19,7 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
         if(landscape && resolved.exactLandscapeMode)return resolved.copy(
             horizontalBar=true,portraitLandscape=false,exactIosBar=false,landscapeX=if(resolved.landscapeX<0f).5f else resolved.landscapeX,
             keepFull=true,thinFirst=false,holdExpand=false,volumeTheme=1,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,liquidBlur=resolved.landscapeLiveBlur,
+            landscapeShowRouteButton=true,landscapeShowSpeaker=true,landscapeShowNumber=true,landscapeShowLabel=false,
             blurRadiusDp=if(resolved.landscapeLiveBlur)maxOf(32,resolved.blurRadiusDp) else 0,bodyRefraction=false)
         if(!resolved.exactIosBar)return resolved
         // Reference profile is transient: never save these overrides to user preferences.

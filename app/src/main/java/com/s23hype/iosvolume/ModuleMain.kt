@@ -1317,7 +1317,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 if(appearance.bodyRefraction && !forMixer)8f+8f*strength
                 else 4f+(if(appearance.glassStrength==1)39f else 25f)*strength
             }else 0f
-            val margin=px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin))
+            val margin=px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin,if(landscapeHud)76f else 0f))
             r.inset(-margin, -margin); if (!r.intersect(bounds)) { retry(); return }
             val display = root.display?.displayId ?: 0
             pending = true; val id = ++serial
@@ -1326,7 +1326,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val wanted=if(landscapeHud)1f else if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
             // Bounded ROI budget: avoid low-resolution capture for the small
             // HUD, without allocating unrestricted full-display buffers.
-            val pixelLimit=if(landscapeHud)720_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
+            val pixelLimit=if(landscapeHud)900_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
                 else if(optical){if(forMixer)360_000.0 else 125_000.0}else if(exactBlur)420_000.0 else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()

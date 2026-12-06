@@ -85,6 +85,24 @@ internal class LandscapeFullGlass(private val density:Float) {
                 return c0 * 0.44 + (c1+c2+c3+c4)*0.14;
             }
 
+            // GlassLayer 1.3.0's circleMap and seven spectral samples, adapted to
+            // GlassBoard's sharp/soft inputs and the HUD's canvas coordinates.
+            float circleMap(float x) {
+                float v = clamp(x, 0.0, 1.0);
+                return 1.0 - sqrt(max(0.0, 1.0 - v * v));
+            }
+            float3 spectralSample(float2 pos, float2 split) {
+                float3 red = sampleSharp(pos + split);
+                float3 orange = sampleSharp(pos + split * (2.0/3.0));
+                float3 yellow = sampleSharp(pos + split / 3.0);
+                float3 green = sampleSharp(pos);
+                float3 cyan = sampleSharp(pos - split / 3.0);
+                float3 blue = sampleSharp(pos - split * (2.0/3.0));
+                float3 purple = sampleSharp(pos - split);
+                return float3((red.r+orange.r+yellow.r)/3.5+purple.r/7.0,
+                    orange.g/7.0+(yellow.g+green.g+cyan.g)/3.5,
+                    (cyan.b+blue.b+purple.b)/3.0);
+            }
             float3 applyVibrancy(float3 rgb, float amount) {
                 float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
                 float boost = 1.0 + amount * 0.85 * (1.0 - smoothstep(0.75, 1.0, luma));
@@ -133,7 +151,7 @@ internal class LandscapeFullGlass(private val density:Float) {
                 float liqCurve = (liq > 0.001) ? pow(liq, 0.65) : 0.0;
 
                 float scaledBevel = uBevelWidth * (1.42 + 0.58 * liq);
-                float maxBevel = max(0.5, min(halfBox.x, halfBox.y) * (0.66 + 0.22 * uEnergy));
+                float maxBevel = max(0.5, min(halfBox.x, halfBox.y) * (0.88 + 0.10 * uEnergy));
                 float bevelW = clamp(scaledBevel, min(6.0 * uDensity, maxBevel), maxBevel);
                 if (animating && dropPh > 0.01) {
                     float dropMinHalf = min(max(uDropRect.z, 4.0), max(uDropRect.w, 4.0));
@@ -201,7 +219,18 @@ internal class LandscapeFullGlass(private val density:Float) {
                     float rdLen = length(rawDir);
                     float2 dispDir = (rdLen > 0.0001) ? (rawDir / rdLen) : n2;
 
-                    float2 lensPos = bodyPos - dispDir * dispMag;
+                    // Refract toward neighboring scene pixels at the leading
+                    // meniscus, not just toward the darker center of the fill.
+                    // GlassLayer's curved displacement stays active at rest.
+                    float curved = circleMap(1.0 - t);
+                    float radialLen = length(p);
+                    float2 radial = radialLen > 0.001 ? p/radialLen : dispDir;
+                    float2 depthDir = dispDir + radial * 0.36;
+                    depthDir /= max(length(depthDir), 0.001);
+                    float outward = curved * bevelW * (2.8 + 0.55 * uEnergy);
+                    float capFacing = smoothstep(-0.15,0.65,dispDir.x) * front;
+                    float2 lensPos = mix(bodyPos - dispDir * dispMag,
+                        bodyPos + depthDir * outward, 0.58 + 0.42 * capFacing);
 
                     float rimClarity = max(smoothstep(0.0, 0.35, liq), dropPh);
                     float frostLayerMask = smoothstep(0.16, 0.72, t);
@@ -220,11 +249,9 @@ internal class LandscapeFullGlass(private val density:Float) {
                                        * dispAmt * cornerWeight * lensArc * edgeMask;
                         if (rawSplit > 0.25) {
                             float2 splitVec = dispDir * rawSplit;
-                            float rCh = sampleSharp(lensPos - splitVec).r;
-                            float bCh = sampleSharp(lensPos + splitVec).b;
-                            float mixAmt = clamp(lensArc * edgeMask * (0.42 + 0.42 * liqCurve), 0.0, 0.84);
-                            sharpLensRgb.r = mix(sharpLensRgb.r, rCh, mixAmt);
-                            sharpLensRgb.b = mix(sharpLensRgb.b, bCh, mixAmt);
+                            float3 spectrum = spectralSample(lensPos,splitVec);
+                            float mixAmt = clamp(lensArc * edgeMask * (0.55 + 0.42 * liqCurve), 0.0, 0.97);
+                            sharpLensRgb = mix(sharpLensRgb, spectrum, mixAmt);
                         }
                     }
 
@@ -337,12 +364,12 @@ internal class LandscapeFullGlass(private val density:Float) {
             sh.setFloatUniform("uOrigin",box.left,box.top)
             sh.setFloatUniform("uEnergy",energy.coerceIn(0f,1f));sh.setFloatUniform("uFlow",flow.coerceIn(-1f,1f))
             sh.setFloatUniform("uTopCorner",rad);sh.setFloatUniform("uBottomCorner",rad)
-            sh.setFloatUniform("uBodySoftness",.72f);sh.setFloatUniform("uBevelWidth",rad*.42f)
+            sh.setFloatUniform("uBodySoftness",.48f);sh.setFloatUniform("uBevelWidth",rad*.68f)
             sh.setFloatUniform("uLiquidAmount",1f);sh.setFloatUniform("uRefraction",1f)
-            sh.setFloatUniform("uDispersion",.48f);sh.setFloatUniform("uVibrancy",.48f)
+            sh.setFloatUniform("uDispersion",.58f);sh.setFloatUniform("uVibrancy",.52f)
             sh.setFloatUniform("uEdgeStrength",reflection.coerceIn(0f,1f)*.68f)
             sh.setFloatUniform("uDensity",d);sh.setFloatUniform("uHasBottom",1f);sh.setFloatUniform("uIsDark",1f)
-            sh.setFloatUniform("uTint",.16f,.16f,.17f,tintAlpha.coerceIn(0f,.65f))
+            sh.setFloatUniform("uTint",.23f,.23f,.24f,tintAlpha.coerceIn(0f,.65f))
             sh.setFloatUniform("uAnimActive",0f);sh.setFloatUniform("uDropRect",0f,0f,1f,1f)
             sh.setFloatUniform("uDropRadii",0f,0f);sh.setFloatUniform("uNeckK",0f)
             sh.setFloatUniform("uDropPhase",0f);sh.setFloatUniform("uAnimAnchorY",box.height());sh.setFloatUniform("uAnimOutline",0f)
