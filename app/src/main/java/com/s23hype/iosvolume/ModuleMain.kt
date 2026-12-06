@@ -362,7 +362,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         return if(mixer!=null)settings.resolvedMixerTheme==2 || (settings.sliderTheme==2 && mixer?.isMorphing()==true) else settings.sliderTheme==2
     }
     private fun captureInterval():Long {
-        if(settings.batteryGlass)return 33L
+        if(settings.batteryGlass || (settings.exactLandscapeMode && mixer==null))return 33L
         val base=if(requestedRefresh>=110f)8L else 16L
         return if(clearOptics())maxOf(base,(captureCost*1.12f).toLong().coerceIn(8L,40L)) else base
     }
@@ -497,7 +497,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun landscapeSettings(source:VolumeSettings):VolumeSettings {
         val bounds=screenBounds()
         val landscape=bounds.width()>bounds.height()
-        return source.forDisplay(landscape)
+        return if(locked())source.copy(exactLandscapeMode=false).forDisplay(landscape) else source.forDisplay(landscape)
     }
     private var sessionPreferences=cachedSettings
     private var settings = landscapeSettings(sessionPreferences)
@@ -548,11 +548,11 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 // Retain the raw selection independently of resolved portrait geometry.
                 sessionPreferences=next
                 // Geometry style is fixed for one transient HUD; the next key uses the new style.
-                val resolved=landscapeSettings(if(installed)sessionPreferences.copy(exactIosBar=settings.exactIosBar)else sessionPreferences)
-                val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape)else resolved
+                val resolved=landscapeSettings(if(installed)sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode)else sessionPreferences)
+                val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape,exactLandscapeMode=settings.exactLandscapeMode)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
                 val moved = applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
-                val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass
+                val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass || applied.landscapeLiveBlur!=settings.landscapeLiveBlur
                 settings = applied;settingsLoaded=true
                 if (installed && installedLocked && !settings.lockscreenBar){dialog.dismiss();return@post}
                 if (installed) {
@@ -1237,6 +1237,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         // Horizontal HUD in either orientation is edge-anchored, not inset-anchored.
         // Keyguard continues using its native OEM window without attribute changes.
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
+        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(safeBounds(),density)
         if(settings.horizontalBar){
             val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
@@ -1266,6 +1267,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     }
     private fun capture() {
         if (closed || closing || restoringCapsule || pending || !committed) return
+        if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur)return
         if(installedLocked)return
         if(captureBlocked()){if(!locked())main.postDelayed(tick,150L);return}
         // One capture at a time, paced by elapsed time instead of waiting 100 ms
@@ -1304,7 +1306,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val morphing=mixer?.isMorphing()==true
             val optical=if(forMixer)appearance.resolvedMixerTheme==2 || (appearance.sliderTheme==2 && morphing) else appearance.sliderTheme==2
             val normalBlur=if(forMixer)appearance.resolvedMixerTheme!=2 || (appearance.sliderTheme!=2 && morphing) else appearance.sliderTheme!=2
-            val needsBlur=normalBlur || (optical && ((appearance.liquidBlur && blurDp>0) || appearance.safeGlass))
+            val landscapeHud=appearance.exactLandscapeMode && !forMixer
+            val needsBlur=if(landscapeHud)appearance.landscapeLiveBlur else normalBlur || (optical && ((appearance.liquidBlur && blurDp>0) || appearance.safeGlass))
             // Capture enough neighboring pixels for the blur and stronger lens distortion.
             val baseMargin=if(morphing)32f else 18f
             val opticalMargin=if(optical){
@@ -1318,10 +1321,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             pending = true; val id = ++serial
             val sharp=optical && !appearance.batteryGlass && !appearance.safeGlass && !(appearance.liquidBlur && blurDp>0)
             val exactBlur=appearance.exactIosBar && !forMixer && !optical
-            val wanted=if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
+            val wanted=if(landscapeHud).72f else if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
             // Bounded ROI budget: avoid low-resolution capture for the small
             // HUD, without allocating unrestricted full-display buffers.
-            val pixelLimit=if(sharp){if(forMixer)720_000.0 else 600_000.0}
+            val pixelLimit=if(landscapeHud)420_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
                 else if(optical){if(forMixer)360_000.0 else 125_000.0}else if(exactBlur)420_000.0 else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()
@@ -1352,7 +1355,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                     val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(needsBlur && bitmap!=null)runCatching{
                         // Keep the smaller blur texture at native size; the GPU maps
                         // it independently. Avoid allocating a second full-sized bitmap.
-                        val ratio=((if(exactBlur).52f else .26f)/scale).coerceAtMost(1f)
+                        val ratio=((if(landscapeHud).48f else if(exactBlur).52f else .26f)/scale).coerceAtMost(1f)
                         val small=if(ratio<.99f)android.graphics.Bitmap.createScaledBitmap(bitmap,(bitmap.width*ratio).toInt().coerceAtLeast(2),(bitmap.height*ratio).toInt().coerceAtLeast(2),true)else bitmap
                         try{mixerBlur.apply(small,px(blurDp.toFloat())*scale*ratio)}finally{if(small!==bitmap)small.recycle()}
                     }.onFailure{Log.w("iOSVolume","Mixer blur unavailable",it)}.getOrNull() else null
@@ -1415,6 +1418,12 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         v.setAudioGlyph(routeIcon,VolumeRoute.isCall(activeAudioStream))
         refreshRoute(true)
         if(!locked())v.onLongPress = { if(!VolumeRoute.isRemote(activeAudioStream))openMixer() }
+        v.onRouteClick={
+            if(!closed && !closing && !locked() && !installedLocked){
+                val opened=runCatching{android.media.MediaRouter2.getInstance(dialog.context).showSystemOutputSwitcher()}.getOrDefault(false)
+                if(opened)dialog.dismiss() else if(mixerAllowed())openMixer(false)
+            }
+        }
         v.onExpandedByTouch = {
             pressCount = 1; burst.reset();subsequentKey=false
             firstNativeDown=SystemClock.uptimeMillis();nativeDown=false;nativeRelease=false
@@ -1447,7 +1456,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.LEFT))
         capsule = v
         RefreshTarget.request(v,requestedRefresh)
-        stableSurface=!installedLocked && enableStableSurface(root)
+        stableSurface=!installedLocked && !settings.exactLandscapeMode && enableStableSurface(root)
         if(stableSurface)layoutCapsule()
         if(installedLocked)syncLockSide(root)
         root.viewTreeObserver.addOnPreDrawListener(initialPosition)

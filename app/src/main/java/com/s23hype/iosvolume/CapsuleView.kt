@@ -57,6 +57,11 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private var edgeVelocity = 0f
     private var edgeUntil = 0L
     private val speaker = SpeakerGlyph()
+    private val landscapeGlass=LandscapeGlassRenderer(d)
+    var onRouteClick:(()->Unit)?=null
+    private var routePressed=false
+    private var routePointer=-1
+    private var landscapePointer=-1
     private var audioGlyph=AudioGlyph.SPEAKER
     fun setAudioGlyph(icon:AudioGlyph,call:Boolean){
         if(audioGlyph!=icon){audioGlyph=icon;invalidate()}
@@ -89,7 +94,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     var onExpandedByTouch: (() -> Unit)? = null
     var onAdjustmentFinished: (() -> Unit)? = null
     fun isCompact():Boolean=compactMode
-    fun touchInProgress():Boolean=dragging || longFired
+    fun touchInProgress():Boolean=dragging || longFired || routePressed
     fun displayedLevel():Float=level.coerceIn(0f,1f)
     fun pulseAtLimit(){
         if(dragging || showTarget==0f)return
@@ -212,6 +217,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
     }
     fun cancelGesture() {
+        routePressed=false;routePointer=-1;landscapePointer=-1
         removeCallbacks(longPress); removeCallbacks(openAfterHaptic); removeCallbacks(compact);removeCallbacks(expandThin)
         finishTemporaryExpansion();compactTouch=false;titleVisible=false
         dragging=false;longFired=false;holdTarget=0f;stretchTarget=0f;stretchUntil=0L
@@ -273,6 +279,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
         horizontalAnchor=settings.landscapePositionX;horizontalVerticalAnchor=settings.landscapeY
         liquid.waveScale=settings.motionFactor(settings.waveAmount)
+        landscapeGlass.configure(settings)
         palette=settings;rightSide = settings.right; cyan = settings.cyan; motionStyle=settings.motion; materialTheme=settings.sliderTheme;heavyGlass=settings.glassStrength==1;liquidBlur=settings.liquidBlur && settings.blurRadiusDp>0;liquidMaterial.configure(settings);edgeGlow.configure(settings);backdropDirty=true;invalidate()
     }
     fun clearBackdrop() { frame = null; backgroundShader = null; rawShader=null; backdropDirty = true; invalidate() }
@@ -303,6 +310,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     }
     fun currentShape():RectF = RectF(shape)
     fun restingShape(value:Float, windowWidth:Int):RectF {
+        if(palette.exactLandscapeMode)return LandscapeGlassGeometry.layout(RectF(0f,0f,windowWidth.toFloat(),height.toFloat()),1f,palette.landscapeShowRouteButton).track
         if(palette.exactIosBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),dp(if(horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f)}
         if(horizontalBar && palette.portraitLandscape)return RectF().also{ClassicLandscapeGeometry.shape(it,d,dp(100f),value,1f,1f,0f,0f,horizontalVerticalAnchor,palette.compactSize)}
         if(horizontalBar){val w=dp(if(palette.compactSize)156f else 170f);val h=dp(if(palette.compactSize)52f else 58f);val cx=windowWidth/2f;val cy=ClassicLandscapeGeometry.edgeCenter(dp(80f),h,1f,horizontalVerticalAnchor,d);return RectF(cx-w/2f,cy-h/2f,cx+w/2f,cy+h/2f)}
@@ -445,6 +453,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     }
     private fun drawCapsule(c: Canvas) {
         // The material renderer already handles unsupported/software canvases.
+        if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}
         if(horizontalBar){drawHorizontal(c);return}
         val t = expanded.coerceIn(0f,1f); val vis = shown.coerceIn(0f,1f)
         // Recompute geometry so refraction, rim, fill and icon all follow the stretch.
@@ -534,6 +543,59 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
         drawVolumeTitle(c,expansion,vis)
     }
+    private fun drawLandscapeGlass(c:Canvas){
+        val oldX=loc[0];val oldY=loc[1];backdropLocation()
+        if(oldX!=loc[0] || oldY!=loc[1])backdropDirty=true
+        if(backdropDirty){
+            matrix.setScale(1f/scale,1f/scaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());rawShader?.setLocalMatrix(matrix)
+            matrix.setScale(1f/blurScaleX,1f/blurScaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());backgroundShader?.setLocalMatrix(matrix);backdropDirty=false
+        }
+        val geometry=landscapeGlass.draw(c,RectF(0f,0f,width.toFloat(),height.toFloat()),level,target,shown,stretch,velocity,backgroundShader,rawShader,audioGlyph,routePressed)
+        shape.set(geometry.track);lastShape.set(shape)
+    }
+    private fun handleLandscapeGlass(e:MotionEvent):Boolean{
+        val geometry=LandscapeGlassGeometry.layout(RectF(0f,0f,width.toFloat(),height.toFloat()),shown.coerceIn(0f,1f),palette.landscapeShowRouteButton)
+        if(e.actionMasked==MotionEvent.ACTION_DOWN){
+            if(broken || showTarget==0f || shown<.12f)return false
+            if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y)){
+                routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
+            }
+            if(!geometry.track.contains(e.x,e.y))return false
+            landscapePointer=e.getPointerId(0);dragging=true;hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target
+            onExpandedByTouch?.invoke();removeCallbacks(compact)
+            removeCallbacks(longPress);postDelayed(longPress,430L);start();return true
+        }
+        if(routePressed){
+            val index=e.findPointerIndex(routePointer)
+            val ended=e.actionMasked==MotionEvent.ACTION_UP || (e.actionMasked==MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex)==routePointer)
+            if(ended || e.actionMasked==MotionEvent.ACTION_CANCEL || index<0){
+                val click=ended && index>=0 && geometry.route.contains(e.getX(index),e.getY(index))
+                routePressed=false;routePointer=-1;invalidate();onAdjustmentFinished?.invoke()
+                if(click){performClick();onRouteClick?.invoke()}
+            }
+            return true
+        }
+        if(landscapePointer<0)return false
+        val index=e.findPointerIndex(landscapePointer)
+        val ended=e.actionMasked==MotionEvent.ACTION_UP || (e.actionMasked==MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex)==landscapePointer)
+        if(ended || e.actionMasked==MotionEvent.ACTION_CANCEL || index<0){
+            removeCallbacks(longPress)
+            if(e.actionMasked==MotionEvent.ACTION_CANCEL){removeCallbacks(openAfterHaptic);holdTarget=0f}
+            landscapePointer=-1;dragging=false;longFired=false;stretchTarget=0f;stretchUntil=0L;start()
+            onAdjustmentFinished?.invoke();return true
+        }
+        if(e.actionMasked==MotionEvent.ACTION_MOVE && dragging){
+            val x=e.getX(index)
+            if(abs(x-downX)>dp(4f)){hasDragged=true;removeCallbacks(longPress)}
+            if(hasDragged){
+                val raw=downLevel+(x-downX)/geometry.track.width().coerceAtLeast(1f)
+                val next=raw.coerceIn(0f,1f);val delta=next-lastDragFraction;lastDragFraction=next
+                stretchTarget=(delta*12f).coerceIn(-1f,1f);stretchUntil=SystemClock.uptimeMillis()+110L
+                adjust(next);start();invalidate()
+            }
+        }
+        return true
+    }
     private fun drawHorizontal(c:Canvas){
         val vis=shown.coerceIn(0f,1f)
         val progress=level.coerceIn(0f,1f)
@@ -602,6 +664,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         drawVolumeTitle(c,expansion,vis)
     }
     fun handle(e: MotionEvent): Boolean {
+        if(palette.exactLandscapeMode)return handleLandscapeGlass(e)
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if(broken || showTarget==0f || shown<.12f)return false

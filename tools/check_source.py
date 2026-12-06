@@ -84,7 +84,7 @@ print('PASS: landscape physical edge and shared geometry guards present')
 assert 'val portraitBarStyle:Int=0' in fields
 assert 'horizontalBar=portraitBarStyle!=0,portraitLandscape=portraitBarStyle==2' in s
 assert 'landscapeX=portraitX,landscapeY=portraitY' in s
-assert 'return source.forDisplay(landscape)' in module
+assert 'else source.forDisplay(landscape)' in module
 assert 'settings.copy(portraitX=next.landscapeX,portraitY=next.landscapeY)' in activity
 assert 'portraitStyle.select(settings.portraitBarStyle,animate)' in activity
 print('PASS: independent portrait horizontal style and position guards present')
@@ -110,7 +110,7 @@ assert 'if(disposed || !visible || !enabled)return' in (src / 'AppVolumePage.kt'
 print('PASS: studio input, preview backdrop, spring exit and native fallback guards present')
 
 # Sharp Liquid Glass capture must preserve detail outside battery/blur modes.
-assert 'val wanted=if(sharp)1f' in module
+assert 'else if(sharp)1f' in module
 assert 'if(!clearOptics())' in module
 assert 'val sharp=if(clear)rawShader else rawShader ?: backgroundShader' in capsule
 assert '&& hud<0.5' in optics
@@ -119,7 +119,7 @@ print('PASS: sharp capture budget and clear HUD optical source guards present')
 # Reference profile is optional, transient, and has three independent sizes.
 assert 'val exactIosBar:Boolean=false' in fields and 'val exactMaterial:Int=0' in fields
 assert 'if(!resolved.exactIosBar)return resolved' in s
-assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar)' in module
+assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode)' in module
 assert 'ExactIosGeometry.shape' in capsule and 'exactHeldVelocity' in capsule
 assert 'settings.copy(exactIosBar=checked)' in activity
 exact = (src / 'ExactIosGeometry.kt').read_text()
@@ -158,3 +158,31 @@ for f in [module,mixer]:
     assert not re.search(r'audio\.(?:getStream(?:Max|Min)?Volume|setStreamVolume)\(',f)
 assert 'primary,settings,volumeAccess)' in module
 print('PASS: shared fine media scale, native non-media fallback and no coarse HUD writes')
+
+
+# Optional reference landscape profile, cursor compatibility, separate renderer.
+assert 'val exactLandscapeMode:Boolean=false' in fields
+assert 'landscapeX=portraitX,landscapeY=portraitY,exactLandscapeMode=false' in s
+assert 'if(landscape && resolved.exactLandscapeMode)' in s
+assert 'settings.copy(exactLandscapeMode=checked)' in activity
+assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}' in capsule
+assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
+assert 'LandscapeGlassGeometry.slot(safeBounds(),density)' in module
+assert 'if(locked())source.copy(exactLandscapeMode=false)' in module
+assert 'showSystemOutputSwitcher()' in module
+assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
+assert 'landscapeGlass.draw(c,RectF(slot)' in activity
+print('PASS: optional landscape-only glass profile, shared renderer, route action and capture guard')
+
+assert 'if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur)return' in module
+assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true).forDisplay(true)' in activity
+# Check that the reference geometry keeps the track and output circle inside
+# the centered slot at representative safe display sizes and orientations.
+for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(960,320)]:
+    sw=round(screen_w*.94);sh=round(min(screen_h*.28,screen_w*.165))
+    u=min(sw/666,sh/116)
+    center=sw*.565
+    assert center-333*u/2>0
+    assert center+333*u/2+14*u+96*u<=sw
+    assert 96*u<=sh
+print('PASS: centered reference track and output circle fit representative landscape screens')

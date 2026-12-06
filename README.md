@@ -1,4 +1,4 @@
-# iOSVolume — 1.0.3
+# iOSVolume — 1.1.0
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -80,3 +80,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.0.3: Preserve Samsung fine media volume in the capsule and mixer. Read and write native fine indices when a supported Samsung API pair is available (typically 0–150 rather than 0–15). Native hardware key step policy remains untouched, including Sound Assistant. Failed fine writes never fall back to a potentially louder coarse write. Other streams and remote routes retain their existing handling. Physical-device testing of fine volume and Bluetooth routes is required.
+
+
+1.1.0: Optional Exact Landscape Glass (Layout & motion). Reference-proportioned centered HUD, a translucent live-blurred track, an independently refracting spring-animated inner lens with moving specular edge, numerical level, left label and circular output control. The route button requests Android's output switcher and falls back to the existing mixer on compatible streams if declined. Seven appended preferences default to the old style; portrait and locked windows retain existing behavior. Preview uses the same geometry and renderer with synthetic pixels. No claim of pixel-identical rendering or device verification. Live backdrop capture remains blocked on lock screen.
