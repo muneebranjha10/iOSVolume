@@ -24,7 +24,7 @@ internal object ExtraUiText {
         "ur" to "اردو",
         "bn" to "বাংলা",
         "nl" to "Nederlands",
-        "ms" to "Bahasa Melayu")
+        "ms" to "Bahasa Melayu")+WorldwideUiText.languages
     private val defaultMaterials=mapOf("id" to "Material bawaan","tr" to "Varsayılan malzeme","es" to "Material predeterminado","pt-BR" to "Material padrão","de" to "Standardmaterial","fr" to "Matériau par défaut","it" to "Materiale predefinito","pl" to "Domyślny materiał","uk" to "Типовий матеріал","vi" to "Chất liệu mặc định","th" to "วัสดุเริ่มต้น","ja" to "既定の素材","ko" to "기본 소재","zh-CN" to "默认材质","zh-TW" to "預設材質","hi" to "डिफ़ॉल्ट सामग्री","ur" to "ڈیفالٹ میٹیریل","bn" to "ডিফল্ট উপাদান","nl" to "Standaardmateriaal","ms" to "Bahan lalai")
     private val keys=listOf("Overview",
         "Appearance",
@@ -117,6 +117,6 @@ internal object ExtraUiText {
             else->locale.language
         }
         if(text=="Default material")return defaultMaterials[tag]
-        return tables[tag]?.get(text)
+        return tables[tag]?.get(text) ?: WorldwideUiText.lookup(tag,text)
     }
 }

@@ -197,13 +197,33 @@ internal object UiText {
     }
     fun choose(c:android.app.Activity){
         val manager=c.getSystemService(LocaleManager::class.java) ?: return
-        val tags=ExtraUiText.languages.map{it.first}
-        val labels=ExtraUiText.languages.map{it.second}.toTypedArray()
-        val current=manager.applicationLocales[0] ?: c.resources.configuration.locales[0] ?: java.util.Locale.ENGLISH
-        val selected=tags.indexOf(current.toLanguageTag()).takeIf{it>=0} ?: tags.indexOf(current.language).takeIf{it>=0} ?: 0
-        android.app.AlertDialog.Builder(c,R.style.GlassMotionAlertDialog).setTitle(tr(c,"Choose language")).setSingleChoiceItems(labels,selected){dialog,index->
-            dialog.dismiss()
-            manager.applicationLocales=LocaleList.forLanguageTags(tags[index])
-        }.setNegativeButton(tr(c,"Cancel"),null).show()
+        val choices=listOf("" to "System default")+ExtraUiText.languages
+        val tags=choices.map{it.first}
+        val labels=choices.map{it.second}
+        val current=manager.applicationLocales[0]
+        val panel=android.widget.LinearLayout(c).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(24,12,24,8)}
+        val search=android.widget.EditText(c).apply{hint="Search languages";isSingleLine=true;inputType=android.text.InputType.TYPE_CLASS_TEXT}
+        val list=android.widget.ListView(c)
+        panel.addView(search,android.widget.LinearLayout.LayoutParams(-1,-2))
+        panel.addView(list,android.widget.LinearLayout.LayoutParams(-1,(c.resources.displayMetrics.density*330).toInt()))
+        var filtered=choices.indices.toList()
+        fun refresh(query:String){
+            filtered=choices.indices.filter{i->
+                val tag=tags[i];val locale=java.util.Locale.forLanguageTag(tag)
+                labels[i].contains(query,true)||tag.contains(query,true)||locale.getDisplayLanguage(java.util.Locale.ENGLISH).contains(query,true)
+            }
+            list.adapter=android.widget.ArrayAdapter(c,android.R.layout.simple_list_item_1,filtered.map{i->
+                val selected=if(current==null)tags[i].isEmpty()else tags[i]==current.toLanguageTag() || tags[i]==current.language
+                (if(selected)"✓  " else "")+labels[i]
+            })
+        }
+        val dialog=android.app.AlertDialog.Builder(c,R.style.GlassMotionAlertDialog).setTitle(tr(c,"Choose language")).setView(panel).setNegativeButton(tr(c,"Cancel"),null).create()
+        list.setOnItemClickListener{_,_,position,_->val tag=tags[filtered[position]];dialog.dismiss();manager.applicationLocales=LocaleList.forLanguageTags(tag)}
+        search.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){refresh(s?.toString()?.trim().orEmpty())}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })
+        refresh("");dialog.show()
     }
 }

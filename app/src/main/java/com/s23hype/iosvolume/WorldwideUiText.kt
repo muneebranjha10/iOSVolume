@@ -1,0 +1,66 @@
+package com.s23hype.iosvolume
+
+/** Offline core labels. Untranslated detailed controls fall back to English. */
+internal object WorldwideUiText {
+    val languages=listOf("fa" to "فارسی",
+        "he" to "עברית",
+        "ta" to "தமிழ்",
+        "te" to "తెలుగు",
+        "mr" to "मराठी",
+        "gu" to "ગુજરાતી",
+        "pa" to "ਪੰਜਾਬੀ",
+        "sw" to "Kiswahili",
+        "fil" to "Filipino",
+        "ro" to "Română",
+        "cs" to "Čeština",
+        "sk" to "Slovenčina",
+        "hu" to "Magyar",
+        "el" to "Ελληνικά",
+        "bg" to "Български",
+        "sr" to "Српски",
+        "hr" to "Hrvatski",
+        "sv" to "Svenska",
+        "da" to "Dansk",
+        "nb" to "Norsk bokmål",
+        "fi" to "Suomi",
+        "et" to "Eesti",
+        "lv" to "Latviešu",
+        "lt" to "Lietuvių",
+        "ca" to "Català",
+        "ne" to "नेपाली",
+        "am" to "አማርኛ",
+        "km" to "ខ្មែរ")
+    private val keys=listOf("Overview","Appearance","Colors & lighting","Layout & motion","Volume controls","About","Animation studio","Language","Choose language","Portrait","Landscape","Volume","Close","Cancel","Save","Reset","Off","Liquid Glass","Live Blur","Refraction","Blur radius","Reflection","Volume preview","Play animation")
+    private val rows=mapOf(
+        "fa" to "نمای کلی|ظاهر|رنگ‌ها و نورپردازی|چیدمان و حرکت|کنترل صدا|درباره|استودیوی انیمیشن|زبان|انتخاب زبان|عمودی|افقی|صدا|بستن|لغو|ذخیره|بازنشانی|خاموش|شیشه مایع|تاری زنده|شکست نور|شعاع تاری|بازتاب|پیش‌نمایش صدا|پخش انیمیشن".split('|'),
+        "he" to "סקירה|מראה|צבעים ותאורה|פריסה ותנועה|בקרות עוצמת קול|אודות|סטודיו אנימציה|שפה|בחירת שפה|לאורך|לרוחב|עוצמת קול|סגירה|ביטול|שמירה|איפוס|כבוי|זכוכית נוזלית|טשטוש חי|שבירת אור|רדיוס טשטוש|השתקפות|תצוגה מקדימה של עוצמת קול|הפעלת אנימציה".split('|'),
+        "ta" to "கண்ணோட்டம்|தோற்றம்|நிறங்களும் ஒளியும்|அமைப்பும் இயக்கமும்|ஒலி கட்டுப்பாடுகள்|பற்றி|அசைவூட்ட அரங்கம்|மொழி|மொழியைத் தேர்ந்தெடு|நெடுவாக்கு|கிடைமட்டம்|ஒலி அளவு|மூடு|ரத்து|சேமி|மீட்டமை|முடக்கு|திரவக் கண்ணாடி|நேரடி மங்கல்|ஒளிவிலகல்|மங்கல் ஆரம்|பிரதிபலிப்பு|ஒலி முன்னோட்டம்|அசைவூட்டத்தை இயக்கு".split('|'),
+        "te" to "అవలోకనం|రూపం|రంగులు మరియు వెలుతురు|అమరిక మరియు కదలిక|వాల్యూమ్ నియంత్రణలు|గురించి|యానిమేషన్ స్టూడియో|భాష|భాషను ఎంచుకోండి|నిలువు|అడ్డం|వాల్యూమ్|మూసివేయి|రద్దు|సేవ్|రీసెట్|ఆఫ్|ద్రవ గాజు|లైవ్ బ్లర్|వక్రీభవనం|బ్లర్ వ్యాసార్థం|పరావర్తనం|వాల్యూమ్ ప్రివ్యూ|యానిమేషన్ ప్లే".split('|'),
+        "mr" to "आढावा|देखावा|रंग आणि प्रकाश|मांडणी आणि हालचाल|आवाज नियंत्रण|माहिती|अ‍ॅनिमेशन स्टुडिओ|भाषा|भाषा निवडा|उभे|आडवे|आवाज|बंद करा|रद्द करा|जतन करा|रीसेट|बंद|द्रव काच|थेट धूसरपणा|अपवर्तन|धूसरपणाची त्रिज्या|परावर्तन|आवाज पूर्वावलोकन|अ‍ॅनिमेशन चालवा".split('|'),
+        "gu" to "ઝાંખી|દેખાવ|રંગો અને પ્રકાશ|ગોઠવણી અને ગતિ|અવાજ નિયંત્રણો|વિશે|એનિમેશન સ્ટુડિયો|ભાષા|ભાષા પસંદ કરો|ઊભું|આડું|અવાજ|બંધ કરો|રદ કરો|સાચવો|રીસેટ|બંધ|પ્રવાહી કાચ|જીવંત ઝાંખપ|વક્રીભવન|ઝાંખપની ત્રિજ્યા|પરાવર્તન|અવાજ પૂર્વાવલોકન|એનિમેશન ચલાવો".split('|'),
+        "pa" to "ਸੰਖੇਪ|ਦਿੱਖ|ਰੰਗ ਅਤੇ ਰੌਸ਼ਨੀ|ਖਾਕਾ ਅਤੇ ਗਤੀ|ਆਵਾਜ਼ ਕੰਟਰੋਲ|ਬਾਰੇ|ਐਨੀਮੇਸ਼ਨ ਸਟੂਡੀਓ|ਭਾਸ਼ਾ|ਭਾਸ਼ਾ ਚੁਣੋ|ਲੰਬਕਾਰੀ|ਖਿਤਿਜੀ|ਆਵਾਜ਼|ਬੰਦ ਕਰੋ|ਰੱਦ ਕਰੋ|ਸੰਭਾਲੋ|ਰੀਸੈੱਟ|ਬੰਦ|ਤਰਲ ਕੱਚ|ਲਾਈਵ ਧੁੰਦਲਾਪਣ|ਅਪਵਰਤਨ|ਧੁੰਦਲਾਪਣ ਦਾ ਅਰਧਵਿਆਸ|ਪਰਾਵਰਤਨ|ਆਵਾਜ਼ ਪੂਰਵਦਰਸ਼ਨ|ਐਨੀਮੇਸ਼ਨ ਚਲਾਓ".split('|'),
+        "sw" to "Muhtasari|Mwonekano|Rangi na mwanga|Mpangilio na mwendo|Vidhibiti vya sauti|Kuhusu|Studio ya uhuishaji|Lugha|Chagua lugha|Wima|Mlalo|Sauti|Funga|Ghairi|Hifadhi|Weka upya|Imezimwa|Kioo kimiminika|Ukungu wa moja kwa moja|Mkunjo wa mwanga|Radiusi ya ukungu|Uakisi|Hakikisho la sauti|Cheza uhuishaji".split('|'),
+        "fil" to "Pangkalahatan|Hitsura|Mga kulay at ilaw|Ayos at galaw|Mga kontrol ng volume|Tungkol sa app|Studio ng animasyon|Wika|Pumili ng wika|Patayo|Pahalang|Volume|Isara|Kanselahin|I-save|I-reset|Naka-off|Liquid Glass|Live na blur|Repraksyon|Radius ng blur|Repleksyon|Preview ng volume|I-play ang animasyon".split('|'),
+        "ro" to "Prezentare generală|Aspect|Culori și iluminare|Aspect și mișcare|Controale de volum|Despre|Studio de animație|Limbă|Alege limba|Portret|Peisaj|Volum|Închide|Anulează|Salvează|Resetează|Dezactivat|Sticlă lichidă|Estompare live|Refracție|Raza estompării|Reflexie|Previzualizare volum|Redă animația".split('|'),
+        "cs" to "Přehled|Vzhled|Barvy a osvětlení|Rozložení a pohyb|Ovládání hlasitosti|O aplikaci|Animační studio|Jazyk|Vyberte jazyk|Na výšku|Na šířku|Hlasitost|Zavřít|Zrušit|Uložit|Obnovit|Vypnuto|Tekuté sklo|Živé rozostření|Lom světla|Poloměr rozostření|Odraz|Náhled hlasitosti|Přehrát animaci".split('|'),
+        "sk" to "Prehľad|Vzhľad|Farby a osvetlenie|Rozloženie a pohyb|Ovládanie hlasitosti|O aplikácii|Animačné štúdio|Jazyk|Vyberte jazyk|Na výšku|Na šírku|Hlasitosť|Zavrieť|Zrušiť|Uložiť|Obnoviť|Vypnuté|Tekuté sklo|Živé rozmazanie|Lom svetla|Polomer rozmazania|Odraz|Ukážka hlasitosti|Prehrať animáciu".split('|'),
+        "hu" to "Áttekintés|Megjelenés|Színek és világítás|Elrendezés és mozgás|Hangerővezérlők|Névjegy|Animációs stúdió|Nyelv|Nyelv kiválasztása|Álló|Fekvő|Hangerő|Bezárás|Mégse|Mentés|Visszaállítás|Ki|Folyékony üveg|Élő elmosás|Fénytörés|Elmosási sugár|Tükröződés|Hangerő előnézete|Animáció lejátszása".split('|'),
+        "el" to "Επισκόπηση|Εμφάνιση|Χρώματα και φωτισμός|Διάταξη και κίνηση|Ρυθμίσεις έντασης|Σχετικά|Στούντιο κινούμενων εφέ|Γλώσσα|Επιλογή γλώσσας|Κατακόρυφα|Οριζόντια|Ένταση|Κλείσιμο|Ακύρωση|Αποθήκευση|Επαναφορά|Ανενεργό|Υγρό γυαλί|Ζωντανή θόλωση|Διάθλαση|Ακτίνα θόλωσης|Αντανάκλαση|Προεπισκόπηση έντασης|Αναπαραγωγή κίνησης".split('|'),
+        "bg" to "Преглед|Външен вид|Цветове и осветление|Оформление и движение|Управление на звука|За приложението|Студио за анимации|Език|Избор на език|Вертикално|Хоризонтално|Сила на звука|Затвори|Отказ|Запази|Нулирай|Изключено|Течно стъкло|Замъгляване на живо|Пречупване|Радиус на замъгляване|Отражение|Преглед на звука|Пусни анимацията".split('|'),
+        "sr" to "Преглед|Изглед|Боје и осветљење|Распоред и кретање|Контроле јачине звука|О апликацији|Студио за анимације|Језик|Изаберите језик|Усправно|Водоравно|Јачина звука|Затвори|Откажи|Сачувај|Ресетуј|Искључено|Течно стакло|Замућење уживо|Преламање светлости|Полупречник замућења|Одраз|Преглед јачине звука|Покрени анимацију".split('|'),
+        "hr" to "Pregled|Izgled|Boje i osvjetljenje|Raspored i kretanje|Kontrole glasnoće|O aplikaciji|Studio za animacije|Jezik|Odaberi jezik|Okomito|Vodoravno|Glasnoća|Zatvori|Odustani|Spremi|Vrati na početno|Isključeno|Tekuće staklo|Zamućenje uživo|Lom svjetlosti|Polumjer zamućenja|Odraz|Pretpregled glasnoće|Pokreni animaciju".split('|'),
+        "sv" to "Översikt|Utseende|Färger och belysning|Layout och rörelse|Volymkontroller|Om|Animationsstudio|Språk|Välj språk|Stående|Liggande|Volym|Stäng|Avbryt|Spara|Återställ|Av|Flytande glas|Oskärpa i realtid|Ljusbrytning|Oskärperadie|Reflektion|Volymförhandsvisning|Spela upp animation".split('|'),
+        "da" to "Oversigt|Udseende|Farver og belysning|Layout og bevægelse|Lydstyrkekontrol|Om|Animationsstudie|Sprog|Vælg sprog|Stående|Liggende|Lydstyrke|Luk|Annuller|Gem|Nulstil|Fra|Flydende glas|Sløring i realtid|Lysbrydning|Sløringsradius|Refleksion|Forhåndsvisning af lydstyrke|Afspil animation".split('|'),
+        "nb" to "Oversikt|Utseende|Farger og belysning|Oppsett og bevegelse|Volumkontroller|Om|Animasjonsstudio|Språk|Velg språk|Stående|Liggende|Volum|Lukk|Avbryt|Lagre|Tilbakestill|Av|Flytende glass|Sanntidsuskarphet|Lysbrytning|Uskarphetsradius|Refleksjon|Volumforhåndsvisning|Spill av animasjon".split('|'),
+        "fi" to "Yleiskatsaus|Ulkoasu|Värit ja valaistus|Asettelu ja liike|Äänenvoimakkuuden säätimet|Tietoja|Animaatiostudio|Kieli|Valitse kieli|Pysty|Vaaka|Äänenvoimakkuus|Sulje|Peruuta|Tallenna|Palauta|Pois|Nestemäinen lasi|Reaaliaikainen sumennus|Valon taittuminen|Sumennussäde|Heijastus|Äänenvoimakkuuden esikatselu|Toista animaatio".split('|'),
+        "et" to "Ülevaade|Välimus|Värvid ja valgustus|Paigutus ja liikumine|Helitugevuse juhtimine|Teave|Animatsioonistuudio|Keel|Vali keel|Püstpaigutus|Rõhtpaigutus|Helitugevus|Sulge|Loobu|Salvesta|Lähtesta|Väljas|Vedel klaas|Reaalajas hägustus|Valguse murdumine|Hägustuse raadius|Peegeldus|Helitugevuse eelvaade|Esita animatsioon".split('|'),
+        "lv" to "Pārskats|Izskats|Krāsas un apgaismojums|Izkārtojums un kustība|Skaļuma vadība|Par lietotni|Animāciju studija|Valoda|Izvēlieties valodu|Portrets|Ainava|Skaļums|Aizvērt|Atcelt|Saglabāt|Atiestatīt|Izslēgts|Šķidrais stikls|Reāllaika izpludināšana|Gaismas laušana|Izpludināšanas rādiuss|Atspīdums|Skaļuma priekšskatījums|Atskaņot animāciju".split('|'),
+        "lt" to "Apžvalga|Išvaizda|Spalvos ir apšvietimas|Išdėstymas ir judėjimas|Garsumo valdikliai|Apie|Animacijų studija|Kalba|Pasirinkite kalbą|Stačiai|Gulsčiai|Garsumas|Uždaryti|Atšaukti|Išsaugoti|Atkurti|Išjungta|Skystas stiklas|Tiesioginis suliejimas|Šviesos lūžis|Suliejimo spindulys|Atspindys|Garsumo peržiūra|Paleisti animaciją".split('|'),
+        "ca" to "Visió general|Aparença|Colors i il·luminació|Disposició i moviment|Controls de volum|Quant a|Estudi d'animació|Idioma|Tria l'idioma|Vertical|Horitzontal|Volum|Tanca|Cancel·la|Desa|Restableix|Desactivat|Vidre líquid|Difuminat en directe|Refracció|Radi de difuminat|Reflexió|Previsualització del volum|Reprodueix l'animació".split('|'),
+        "ne" to "सिंहावलोकन|देखावट|रङ र प्रकाश|बनावट र गति|आवाज नियन्त्रण|बारेमा|एनिमेसन स्टुडियो|भाषा|भाषा छान्नुहोस्|ठाडो|तेर्सो|आवाज|बन्द गर्नुहोस्|रद्द गर्नुहोस्|सुरक्षित गर्नुहोस्|रिसेट|बन्द|तरल सिसा|प्रत्यक्ष धमिलोपन|अपवर्तन|धमिलोपनको त्रिज्या|परावर्तन|आवाज पूर्वावलोकन|एनिमेसन चलाउनुहोस्".split('|'),
+        "am" to "አጠቃላይ እይታ|ገጽታ|ቀለሞች እና ብርሃን|አቀማመጥ እና እንቅስቃሴ|የድምፅ መቆጣጠሪያዎች|ስለ|የአኒሜሽን ስቱዲዮ|ቋንቋ|ቋንቋ ይምረጡ|ቁመታዊ|አግድም|ድምፅ|ዝጋ|ሰርዝ|አስቀምጥ|ዳግም አስጀምር|ጠፍቷል|ፈሳሽ መስታወት|ቀጥታ ማደብዘዝ|የብርሃን ስብራት|የማደብዘዣ ራዲየስ|ነጸብራቅ|የድምፅ ቅድመ እይታ|አኒሜሽን አጫውት".split('|'),
+        "km" to "ទិដ្ឋភាពទូទៅ|រូបរាង|ពណ៌ និងពន្លឺ|ប្លង់ និងចលនា|ការគ្រប់គ្រងសំឡេង|អំពី|ស្ទូឌីយោចលនា|ភាសា|ជ្រើសរើសភាសា|បញ្ឈរ|ផ្ដេក|កម្រិតសំឡេង|បិទ|បោះបង់|រក្សាទុក|កំណត់ឡើងវិញ|បិទ|កញ្ចក់រាវ|ព្រិលផ្ទាល់|ចំណាំងបែរ|កាំព្រិល|ចំណាំងផ្លាត|មើលកម្រិតសំឡេងជាមុន|ចាក់ចលនា".split('|')
+    )
+    private val tables=rows.mapValues{(_,row)->require(row.size==keys.size);keys.zip(row).toMap()}
+    fun lookup(tag:String,text:String):String?=tables[tag]?.get(text)
+}

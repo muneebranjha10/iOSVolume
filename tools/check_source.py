@@ -120,7 +120,8 @@ print('PASS: sharp capture budget and clear HUD optical source guards present')
 # Reference profile is optional, transient, and has three independent sizes.
 assert 'val exactIosBar:Boolean=false' in fields and 'val exactMaterial:Int=0' in fields
 assert 'if(!resolved.exactIosBar)return resolved' in s
-assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode)' in module
+assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode,' in module
+assert 'val resolved=landscapeSettings(rawProfile)' in module
 assert 'ExactIosGeometry.shape' in capsule and 'exactHeldVelocity' in capsule
 assert 'settings.copy(exactIosBar=checked)' in activity
 exact = (src / 'ExactIosGeometry.kt').read_text()
@@ -144,7 +145,7 @@ help_text=(src / 'FeatureHelp.kt').read_text()
 help_rows=re.findall(r'^\s*"([\w-]+)" to "([^"\n]*)"\.split\(\'\|\'\)', help_text, re.M)
 assert len(help_rows)==23 and all(len(value.split('|'))==14 for _,value in help_rows)
 assert 'atmosphere.onFrame=' not in activity
-print('PASS: 23 languages with 14 localized feature explanations each; static settings surface')
+print('PASS: original 23 locale variants retain 14 localized feature explanations each')
 
 
 # Keep the entire local HUD and mixer in one validated audio index scale.
@@ -176,7 +177,7 @@ assert 'landscapeGlass.draw(c,RectF(slot)' in activity
 print('PASS: optional landscape-only glass profile, shared renderer, route action and capture guard')
 
 assert 'if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur){main.postDelayed(tick,150L);return}' in module
-assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true).forDisplay(true)' in activity
+assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true,landscapeExtras=settings.landscapeExtras and HudExtras.ISLAND.inv()).forDisplay(true)' in activity
 # Same dimensions as normal landscape, with extra space only for enabled decorations.
 for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(960,320),(300,250)]:
     for route in [False,True]:
@@ -321,3 +322,23 @@ for portrait in [0,1,7,128,255]:
         assert (portrait & 255)==portrait and (landscape & 255)==landscape
         assert (portrait | 32) & 32 and (landscape & 255)==landscape
 print('PASS: independent feature profiles, neutral optics and opt-in HUD feature paths')
+
+# Verify the language catalog and locale-config match, with no empty labels.
+import xml.etree.ElementTree as ET
+world=(src/'WorldwideUiText.kt').read_text()
+old_text=(src/'ExtraUiText.kt').read_text()
+old_tags=re.findall(r'"([\\w-]+)" to "[^"\\n]+"',old_text.split('private val defaultMaterials')[0])
+new_tags=re.findall(r'"([\\w-]+)" to "[^"\\n]+"',world.split('private val keys')[0])
+world_rows=re.findall(r'^\\s*"([\\w-]+)" to "([^"\\n]*)"\\.split\\(\\'\\|\\'\\)',world,re.M)
+assert len(old_tags)==23 and len(new_tags)==28 and len(set(old_tags+new_tags))==51
+assert len(world_rows)==28 and {tag for tag,_ in world_rows}==set(new_tags)
+assert all(len(value.split('|'))==24 and all(value.split('|')) for _,value in world_rows)
+locale_tags=[node.attrib['{http://schemas.android.com/apk/res/android}name'] for node in ET.parse(root/'app/src/main/res/xml/locales_config.xml').getroot()]
+assert set(locale_tags)==set(old_tags+new_tags) and len(locale_tags)==51
+assert len(set(tag.split('-')[0] for tag in locale_tags))==50
+assert 'pageGroups[7]=mutableListOf(featureProfiles)' in activity
+assert 'featureHints[i]' in activity and 'glassHints[i]' in activity and 'lensHints[i]' in activity
+assert 'MediaMuteMemory.max==maxVolume' in module and 'if(readLevel()==0)' in module
+assert 'applied.landscapeDepth!=settings.landscapeDepth' in module
+assert 'doubleTap.reset();routePressed=true' in capsule
+print('PASS: 51 locale variants, 50 languages, core label coverage and audit fixes')

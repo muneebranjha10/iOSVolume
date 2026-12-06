@@ -1,4 +1,4 @@
-# iOSVolume — 1.3.0
+# iOSVolume — 1.3.1
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -119,3 +119,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.3.0: Opt-in orientation feature profiles (original, animated, battery saver), primary landscape optical tuning (refraction, clarity, dispersion, depth), speaker mute crossfade, physical-edge press on edge-anchored HUDs, slower liquid collapse to zero, optional top-centered black Island volume style, Bluetooth route-change pulse while the volume HUD is visible, media-only double-tap mute/restore, adaptive lens tint and text contrast, and an efficient rendering mode (capture pacing and lower sampling budget). No global Bluetooth connection overlay or battery indication; no hardware camera-cutout integration. Existing settings and reference geometry remain default. New provider columns append to the existing schema, with neutral defaults for older providers. Secure/locked capture restrictions unchanged. Android GPU and device verification required.
+
+
+1.3.1: Usability and source audit follow-up. New dedicated Extra features page with orientation selector, descriptions for the eight new switches, glass and lens explanations, and a prominent layout entry. Searchable offline language picker with system-default option; 51 locale variants representing 50 languages (Simplified and Traditional Chinese are two variants). Existing 23 locale variants and translations preserved; 28 new languages translate 24 core labels each, with English fallback for untranslated descriptions and advanced labels. Not a complete translation of every screen. Fix reference preview when Island is enabled, preserve the current Island choice during settings reload, clear stale double-tap state on unrelated gestures and setting changes, remember mute restore only after confirmed zero volume and matching scale, clear stale Bluetooth badge on disconnect, and invalidate capture on optical range/efficiency changes. No change to default landscape geometry or shader equations. Static regressions and physical-device verification remain distinct.

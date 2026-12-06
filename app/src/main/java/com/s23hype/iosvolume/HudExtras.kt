@@ -23,7 +23,7 @@ internal class VolumeDoubleTap {
         return hit
     }
 }
-internal object MediaMuteMemory { var previous=0 }
+internal object MediaMuteMemory { var previous=0;var max=0 }
 internal class IslandVolume {
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private val icon=SpeakerGlyph()

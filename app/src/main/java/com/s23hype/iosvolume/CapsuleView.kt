@@ -67,8 +67,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private val bluetoothPaint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val bluetoothGlyph=SpeakerGlyph()
     private fun finishTap(e:MotionEvent){
-        if(palette.extra(HudExtras.DOUBLE_TAP) && onDoubleTapMute!=null &&
-            e.eventTime-tapDownAt in 0L..250L && doubleTap.tap(e.eventTime,e.x,e.y,dp(22f)))onDoubleTapMute?.invoke()
+        if(!palette.extra(HudExtras.DOUBLE_TAP) || onDoubleTapMute==null || e.eventTime-tapDownAt !in 0L..250L){doubleTap.reset();return}
+        if(doubleTap.tap(e.eventTime,e.x,e.y,dp(22f)))onDoubleTapMute?.invoke()
     }
     private fun drawBluetoothPulse(c:Canvas){
         val remaining=bluetoothUntil-SystemClock.uptimeMillis()
@@ -89,7 +89,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     private var audioGlyph=AudioGlyph.SPEAKER
     fun setAudioGlyph(icon:AudioGlyph,call:Boolean){
         if(audioGlyph!=icon){
-            if(palette.extra(HudExtras.BLUETOOTH) && icon==AudioGlyph.BLUETOOTH)bluetoothUntil=SystemClock.uptimeMillis()+1200L
+            if(palette.extra(HudExtras.BLUETOOTH) && icon==AudioGlyph.BLUETOOTH)bluetoothUntil=SystemClock.uptimeMillis()+1200L else bluetoothUntil=0L
             audioGlyph=icon;invalidate()
         }
         val label=when(icon){AudioGlyph.BELL->"Ringtone volume";AudioGlyph.ALARM->"Alarm volume";AudioGlyph.NOTIFICATION->"Notification volume";AudioGlyph.SYSTEM->"System volume";AudioGlyph.REMOTE->"Remote playback volume";else->if(call)"Call volume" else "Media volume"}
@@ -296,6 +296,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     }
     private fun backdropLocation(){if(previewBackdrop){loc[0]=0;loc[1]=0}else getLocationOnScreen(loc)}
     fun setStyle(settings: VolumeSettings) {
+        if(palette.extra(HudExtras.DOUBLE_TAP)!=settings.extra(HudExtras.DOUBLE_TAP))doubleTap.reset()
         if(horizontalBar!=settings.horizontalBar){
             horizontalBar=settings.horizontalBar;cancelGesture();compactMode=false;expandTarget=1f;expanded=1f;shapeVelocity=0f;start()
         }
@@ -592,9 +593,9 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(e.actionMasked==MotionEvent.ACTION_DOWN){
             if(broken || showTarget==0f || shown<.12f)return false
             if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y)){
-                routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
+                doubleTap.reset();routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
             }
-            if(!geometry.track.contains(e.x,e.y))return false
+            if(!geometry.track.contains(e.x,e.y)){doubleTap.reset();return false}
             landscapePointer=e.getPointerId(0);tapDownAt=e.eventTime;dragging=true;holdTarget=1f;hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target
             onExpandedByTouch?.invoke();removeCallbacks(compact)
             removeCallbacks(longPress);postDelayed(longPress,430L);start();return true
@@ -695,7 +696,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 val compactHit=compactMode && if(horizontalBar)
                     e.x>=shape.left-dp(10f) && e.x<=shape.right+dp(10f) && abs(e.y-shape.centerY())<=dp(24f)
                 else e.y>=shape.top-dp(10f) && e.y<=shape.bottom+dp(10f) && abs(e.x-shape.centerX())<=dp(24f)
-                if(!shape.contains(e.x,e.y) && !compactHit)return false
+                if(!shape.contains(e.x,e.y) && !compactHit){doubleTap.reset();return false}
                 val wasCompact=compactMode
                 tapDownAt=e.eventTime
                 dragging=true;compactTouch=wasCompact;temporaryExpansion=false;presses=0;edgePulseTarget=0f;edgeUntil=0L

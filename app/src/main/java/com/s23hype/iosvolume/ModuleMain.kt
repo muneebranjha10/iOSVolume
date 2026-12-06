@@ -551,11 +551,17 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 // Retain the raw selection independently of resolved portrait geometry.
                 sessionPreferences=next
                 // Geometry style is fixed for one transient HUD; the next key uses the new style.
-                val resolved=landscapeSettings(if(installed)sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode)else sessionPreferences)
+                val rawProfile=if(installed){
+                    val islandBit=settings.portraitExtras and HudExtras.ISLAND
+                    sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode,
+                        portraitExtras=(sessionPreferences.portraitExtras and HudExtras.ISLAND.inv()) or islandBit,
+                        landscapeExtras=(sessionPreferences.landscapeExtras and HudExtras.ISLAND.inv()) or islandBit)
+                }else sessionPreferences
+                val resolved=landscapeSettings(rawProfile)
                 val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape,exactLandscapeMode=settings.exactLandscapeMode,portraitExtras=(resolved.portraitExtras and HudExtras.ISLAND.inv()) or (settings.portraitExtras and HudExtras.ISLAND),landscapeX=if(settings.extra(HudExtras.ISLAND))settings.landscapeX else resolved.landscapeX,landscapeY=if(settings.extra(HudExtras.ISLAND))settings.landscapeY else resolved.landscapeY)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
                 val moved = (applied.exactLandscapeMode && (applied.landscapeShowRouteButton!=settings.landscapeShowRouteButton || applied.landscapeShowLabel!=settings.landscapeShowLabel)) || applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
-                val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass || applied.landscapeLiveBlur!=settings.landscapeLiveBlur
+                val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass || applied.landscapeLiveBlur!=settings.landscapeLiveBlur || applied.landscapeRefraction!=settings.landscapeRefraction || applied.landscapeDepth!=settings.landscapeDepth || applied.extra(HudExtras.ECO)!=settings.extra(HudExtras.ECO)
                 settings = applied;settingsLoaded=true
                 if (installed && installedLocked && !settings.lockscreenBar){dialog.dismiss();return@post}
                 if (installed) {
@@ -1432,8 +1438,13 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 activeAudioStream==AudioManager.STREAM_MUSIC && minVolume==0 && maxVolume>0 && panelStream()==activeAudioStream){
                 val before=readLevel()
                 if(before!=null){
-                    if(before>0){MediaMuteMemory.previous=before;adjust(0f)}
-                    else if(MediaMuteMemory.previous>0)adjust(MediaMuteMemory.previous.coerceIn(1,maxVolume).toFloat()/maxVolume)
+                    if(before>0){
+                        adjust(0f)
+                        if(readLevel()==0){MediaMuteMemory.previous=before;MediaMuteMemory.max=maxVolume}
+                    }else if(MediaMuteMemory.previous>0 && MediaMuteMemory.max==maxVolume){
+                        adjust(MediaMuteMemory.previous.coerceIn(1,maxVolume).toFloat()/maxVolume)
+                        if((readLevel() ?: 0)>0)MediaMuteMemory.previous=0
+                    }
                 }
             }
         }
