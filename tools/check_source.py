@@ -289,7 +289,7 @@ assert 'if(cfg.landscapeShowLabel)' in land
 assert 'settings.copy(landscapeShowNumber=checked)' in activity
 assert 'settings.copy(landscapeShowRouteButton=checked)' in activity
 assert 'settings.copy(landscapeShowLabel=checked)' in activity
-assert 'iconScale*.88f' in land
+assert 'speaker.draw(c,ix,bar.centerY(),iconScale*.94f' in land
 print('PASS: independent landscape decorations, number toggle and permanent speaker')
 
 assert 'val edgeCorrection=8f*u*(2f*anchorY.coerceIn(0f,1f)-1f)' in land

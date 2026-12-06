@@ -204,9 +204,9 @@ internal class LandscapeGlassRenderer(private val density:Float){
         val white=color(vis*247f,250,250,251)
         val iconScale=bar.height()/96f
         val ix=bar.left+43f*iconScale
-        speaker.draw(c,ix,bar.centerY(),iconScale*.88f,progress,white,AudioGlyph.SPEAKER)
+        speaker.draw(c,ix,bar.centerY(),iconScale*.94f,progress,white,AudioGlyph.SPEAKER)
         text.color=white;text.textAlign=Paint.Align.LEFT;text.textSize=16f*iconScale
-        if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+68f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
+        if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+69f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
     }
 
 }

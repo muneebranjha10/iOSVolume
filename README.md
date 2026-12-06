@@ -1,4 +1,4 @@
-# iOSVolume — 1.2.0
+# iOSVolume — 1.2.1
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -113,3 +113,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.2.0: Reference landscape edge placement uses the same physical screen bounds as standard horizontal HUDs, removing the extra system-bar inset and internal 8dp gap at the vertical endpoints. Preview, hit testing and restore geometry share the corrected shape. Expanded mixer primary row uses the same live-blurred reference track and optical progress lens instead of the solid white fill; other mixer rows retain their existing style. Mixer panel fades in behind the reference row, and close origin uses the actual target capsule dimensions/anchors. Reference capture maintains paired sharp/soft samples during the mixer transition. Keyguard behavior unchanged. Physical device verification required.
+
+
+1.2.1: Increase the Exact Landscape Glass speaker glyph scale from 0.88 to 0.94 (approximately 6.8%), with a tiny number-spacing adjustment. Shared reference track applies the change to the standalone HUD, preview and primary mixer slider. No change to bar dimensions, optics, or animations.
