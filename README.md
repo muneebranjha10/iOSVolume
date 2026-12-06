@@ -1,4 +1,4 @@
-# iOSVolume — 1.0.2
+# iOSVolume — 1.0.3
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -77,3 +77,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.0.2: App Motion — unified non-consuming press and spring-release feedback for settings controls, cancellable forward/back page exit and entrance transitions, native activity transitions on Android 15+, and paired dialog window transitions for onboarding, color, language, app selection and license dialogs. System animation scale is respected. No changes to SystemUI hooks or persisted preferences. Device visual and interaction testing required.
+
+
+1.0.3: Preserve Samsung fine media volume in the capsule and mixer. Read and write native fine indices when a supported Samsung API pair is available (typically 0–150 rather than 0–15). Native hardware key step policy remains untouched, including Sound Assistant. Failed fine writes never fall back to a potentially louder coarse write. Other streams and remote routes retain their existing handling. Physical-device testing of fine volume and Bluetooth routes is required.

@@ -144,3 +144,17 @@ help_rows=re.findall(r'^\s*"([\w-]+)" to "([^"\n]*)"\.split\(\'\|\'\)', help_tex
 assert len(help_rows)==23 and all(len(value.split('|'))==14 for _,value in help_rows)
 assert 'atmosphere.onFrame=' not in activity
 print('PASS: 23 languages with 14 localized feature explanations each; static settings surface')
+
+
+# Keep the entire local HUD and mixer in one validated audio index scale.
+access=(src / 'LocalVolumeAccess.kt').read_text()
+assert 'semGetFineVolume' in access and 'semSetFineVolume' in access
+assert 'getFineVolume' in access and 'setFineVolume' in access
+assert 'val fineMax=max*10' in access and 'stream==AudioManager.STREAM_MUSIC' in access
+assert 'if(range.fine)checkNotNull(selectedFine).write' in access
+assert 'else audio.setStreamVolume(stream,level,0)' in access
+for f in [module,mixer]:
+    assert 'volumeAccess.read(' in f and 'volumeAccess.write(' in f and 'volumeAccess.range(' in f
+    assert not re.search(r'audio\.(?:getStream(?:Max|Min)?Volume|setStreamVolume)\(',f)
+assert 'primary,settings,volumeAccess)' in module
+print('PASS: shared fine media scale, native non-media fallback and no coarse HUD writes')

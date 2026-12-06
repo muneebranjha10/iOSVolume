@@ -15,7 +15,8 @@ import kotlin.math.*
 /** Separate mixer renderer. No changes to the ordinary capsule draw path. */
 internal class GlassMixerView(
     context:Context, private val audio:AudioManager, private val right:Boolean,
-    private val cyan:Boolean, private val activity:()->Unit, private val close:()->Unit, private var motionStyle:Int=1, primaryStream:Int=AudioManager.STREAM_MUSIC, appSettings:VolumeSettings=VolumeSettings()
+    private val cyan:Boolean, private val activity:()->Unit, private val close:()->Unit, private var motionStyle:Int=1, primaryStream:Int=AudioManager.STREAM_MUSIC, appSettings:VolumeSettings=VolumeSettings(),
+    private val volumeAccess:LocalVolumeAccess=LocalVolumeAccess(audio)
 ):android.widget.FrameLayout(context) {
     private val horizontalBar=appSettings.horizontalBar
     private val d=resources.displayMetrics.density
@@ -191,15 +192,15 @@ internal class GlassMixerView(
         val inCall=VolumeRoute.isCall(streams[0]) || mode==AudioManager.MODE_IN_CALL || mode==AudioManager.MODE_IN_COMMUNICATION
         val was=callPairVisible
         val next=if(VolumeRoute.isCall(streams[0]))AudioManager.STREAM_MUSIC else AudioManager.STREAM_VOICE_CALL
-        val max=if(allowMediaDuringCalls && inCall)runCatching{audio.getStreamMaxVolume(next)}.getOrDefault(0)else 0
+        val max=if(allowMediaDuringCalls && inCall)volumeAccess.range(next).maxelse 0
         callPairVisible=allowMediaDuringCalls && inCall && max>0
         val changed=was!=callPairVisible || (callPairVisible && streams[5]!=next)
         if(changed){
             if(active==5){active=-1;lastWritten=-1;lastTouchFraction=Float.NaN}
             if(callPairVisible){
                 streams[5]=next;names[5]=if(VolumeRoute.isCall(next))"Call" else "Media";maxima[5]=max
-                minima[5]=runCatching{audio.getStreamMinVolume(next)}.getOrDefault(0).coerceIn(0,max)
-                val value=(runCatching{audio.getStreamVolume(next)}.getOrDefault(minima[5]).toFloat()/max).coerceIn(0f,1f)
+                minima[5]=volumeAccess.range(next).min
+                val value=((volumeAccess.read(next) ?: minima[5]).toFloat()/max).coerceIn(0f,1f)
                 levels[5]=value;drawn[5]=value;liquid[5].reset(value)
                 stretch[5]=0f;stretchTarget[5]=0f;stretchVelocity[5]=0f;stretchUntil[5]=0L
             }
@@ -258,8 +259,8 @@ internal class GlassMixerView(
         isClickable=true
         runCatching { View::class.java.getMethod("setRequestedFrameRate",Float::class.javaPrimitiveType).invoke(this,120f) }
         for(i in streams.indices) {
-            maxima[i]=runCatching { audio.getStreamMaxVolume(streams[i]) }.getOrDefault(1).coerceAtLeast(1)
-            minima[i]=runCatching { audio.getStreamMinVolume(streams[i]) }.getOrDefault(0).coerceIn(0,maxima[i])
+            maxima[i]=volumeAccess.range(streams[i]).max
+            minima[i]=volumeAccess.range(streams[i]).min
         }
         refreshLevels(true);updateDescription()
     }
@@ -268,15 +269,15 @@ internal class GlassMixerView(
     }
     fun setPrimaryStream(stream:Int){
         if(!VolumeRoute.mixerPrimary(stream) || streams[0]==stream)return
-        val max=runCatching{audio.getStreamMaxVolume(stream)}.getOrDefault(0)
+        val max=volumeAccess.range(stream).max
         if(max<=0)return
         if(active==0)active=-1
         lastWritten=-1;lastTouchFraction=Float.NaN
         streams[0]=stream
         names[0]=if(VolumeRoute.isCall(stream))"Call" else "Media"
         maxima[0]=max
-        minima[0]=runCatching{audio.getStreamMinVolume(stream)}.getOrDefault(if(VolumeRoute.isCall(stream))1 else 0).coerceIn(0,max)
-        val level=runCatching{audio.getStreamVolume(stream)}.getOrDefault(minima[0]).toFloat()/max
+        minima[0]=volumeAccess.range(stream).min
+        val level=(volumeAccess.read(stream) ?: minima[0]).toFloat()/max
         levels[0]=level;drawn[0]=level;liquid[0].reset(level)
         stretch[0]=0f;stretchVelocity[0]=0f;stretchTarget[0]=0f;stretchUntil[0]=0L
         if(active==5 && !extraMediaVisible()){active=-1;lastWritten=-1;lastTouchFraction=Float.NaN}
@@ -298,7 +299,7 @@ internal class GlassMixerView(
         }
         for(i in streams.indices) {
             if(i==active || (i==5 && !extraMediaVisible())) continue
-            val n=runCatching { audio.getStreamVolume(streams[i]) }.getOrDefault((levels[i]*maxima[i]).roundToInt()).toFloat()/maxima[i]
+            val n=(volumeAccess.read(streams[i]) ?: continue).toFloat()/maxima[i]
             if(abs(n-levels[i])>.001f) {
                 if(!firstLevels)stretchPulse(i,((n-levels[i])*7f).coerceIn(-1f,1f))
                 levels[i]=n.coerceIn(0f,1f); dirty=true
@@ -702,10 +703,10 @@ internal class GlassMixerView(
         if(lastWritten==value && (levels[i]*maxima[i]).roundToInt()==value) return
         lastWritten=value
         try {
-            if((levels[i]*maxima[i]).roundToInt()!=value) audio.setStreamVolume(streams[i],value,0)
-            levels[i]=audio.getStreamVolume(streams[i]).toFloat()/maxima[i]
+            if((levels[i]*maxima[i]).roundToInt()!=value) volumeAccess.write(streams[i],value)
+            levels[i]=volumeAccess.read(streams[i])?.let{it.toFloat()/maxima[i]} ?: levels[i]
             if((levels[i]*maxima[i]).roundToInt()!=value)lastWritten=-1
-        } catch(e:Exception) { android.util.Log.w("iOSVolume","Stream adjustment rejected: "+names[i],e);lastWritten=-1;levels[i]=runCatching{audio.getStreamVolume(streams[i]).toFloat()/maxima[i]}.getOrDefault(levels[i]).coerceIn(0f,1f) }
+        } catch(e:Exception) { android.util.Log.w("iOSVolume","Stream adjustment rejected: "+names[i],e);lastWritten=-1;levels[i]=(volumeAccess.read(streams[i])?.let{it.toFloat()/maxima[i]} ?: levels[i]).coerceIn(0f,1f) }
         refreshLevels(); animateLevels()
     }
     fun handle(e:MotionEvent) {

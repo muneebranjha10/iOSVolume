@@ -252,9 +252,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private val main = Handler(Looper.getMainLooper())
     private val window = dialog.window
     private val audio = dialog.context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val volumeAccess=LocalVolumeAccess(audio)
     private var activeAudioStream=AudioManager.STREAM_MUSIC
-    private var maxVolume=audio.getStreamMaxVolume(activeAudioStream).coerceAtLeast(1)
-    private var minVolume=0
+    private var maxVolume=volumeAccess.range(activeAudioStream).max
+    private var minVolume=volumeAccess.range(activeAudioStream).min
     private var routeIcon=AudioGlyph.SPEAKER
     private var remotePanel:Any?=null
     private var remoteBridge:RemoteVolume?=null
@@ -273,7 +274,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             .mapNotNull{bridge.row(it,stream)}.firstOrNull()
     }
     private fun routeSupported(stream:Int):Boolean=VolumeRoute.supported(stream) || (!nativeExpanded && VolumeRoute.isRemote(stream) && remoteRow(stream)!=null && remote()?.available()==true)
-    private fun readLevel():Int?=if(VolumeRoute.isRemote(activeAudioStream))remoteRow(activeAudioStream)?.level else runCatching{audio.getStreamVolume(activeAudioStream)}.getOrNull()
+    private fun readLevel():Int?=if(VolumeRoute.isRemote(activeAudioStream))remoteRow(activeAudioStream)?.level else volumeAccess.read(activeAudioStream)
     private var routePending=false
     private var routeAt=0L
     private fun refreshRoute(force:Boolean=false) {
@@ -303,9 +304,9 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             }
             return true
         }
-        val max=row?.max ?: runCatching { audio.getStreamMaxVolume(stream) }.getOrDefault(0)
+        val max=row?.max ?: volumeAccess.range(stream).max
         if(max<=0)return false
-        val minimum=row?.min ?: runCatching {audio.getStreamMinVolume(stream)}.getOrDefault(if(VolumeRoute.isCall(stream))1 else 0)
+        val minimum=row?.min ?: volumeAccess.range(stream).min
         activeAudioStream=stream;maxVolume=max;minVolume=minimum.coerceIn(0,max)
         lastObserved=-1;routeAt=0L;remoteRequested=-1;remoteRequestedAt=0L
         routeIcon=VolumeRoute.defaultIcon(stream)
@@ -897,7 +898,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         try {
             val primary=if(VolumeRoute.mixerPrimary(activeAudioStream))activeAudioStream else AudioManager.STREAM_MUSIC
             val view=GlassMixerView(dialog.context,audio,if(settings.horizontalBar)settings.landscapePositionX>.5f else settings.right,settings.cyan,
-                { touchMixerTimeout() },{ closeMixer() },settings.motion,primary,settings)
+                { touchMixerTimeout() },{ closeMixer() },settings.motion,primary,settings,volumeAccess)
             val source=old.currentShape()
             val oldXY=IntArray(2);old.getLocationOnScreen(oldXY)
             mixer=view; mixerClosing=false; ignoreOpeningTouch=fromTouch
@@ -1221,13 +1222,13 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             try {
                 // Leave ringer/DND policy enforcement to AudioManager; never request another stock UI.
                 val before=lastObserved
-                audio.setStreamVolume(activeAudioStream, level, 0)
-                lastObserved=audio.getStreamVolume(activeAudioStream)
+                volumeAccess.write(activeAudioStream,level)
+                lastObserved=volumeAccess.read(activeAudioStream) ?: lastObserved.coerceIn(minVolume,maxVolume)
                 if(before>=0 && before!=lastObserved)capsule?.volumeStepHaptic()
                 capsule?.syncActualVolume(lastObserved.toFloat()/maxVolume)
             }catch(e:Exception){
                 Log.w("iOSVolume","Volume adjustment denied by system policy",e)
-                lastObserved=runCatching{audio.getStreamVolume(activeAudioStream)}.getOrDefault(lastObserved.coerceIn(minVolume,maxVolume))
+                lastObserved=volumeAccess.read(activeAudioStream) ?: lastObserved.coerceIn(minVolume,maxVolume)
                 capsule?.syncActualVolume(lastObserved.toFloat()/maxVolume)
             }
         }else capsule?.syncActualVolume(lastObserved.toFloat()/maxVolume)
@@ -1403,7 +1404,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun install(root: FrameLayout) {
         val w = window ?: error("No volume window")
         check(selectStream(panelStream()))
-        if(!VolumeRoute.isRemote(activeAudioStream))minVolume=runCatching{audio.getStreamMinVolume(activeAudioStream)}.getOrDefault(if(VolumeRoute.isCall(activeAudioStream))1 else 0).coerceIn(0,maxVolume)
+        if(!VolumeRoute.isRemote(activeAudioStream)){val range=volumeAccess.range(activeAudioStream);maxVolume=range.max;minVolume=range.min}
         val initialVolume = volume()
         lastObserved = readLevel() ?: error("Volume state unavailable")
         // Use this session's validated preferences, not another window's cache.
