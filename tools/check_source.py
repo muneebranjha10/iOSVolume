@@ -208,9 +208,12 @@ assert 'opticalStatus' in land and 'Test real volume HUD' in activity
 assert 'if(landscapeHud)1f' in module
 print('PASS: adjustable landscape placement and interactive optics preview')
 
-for name in ['landscapeShowLabel','landscapeShowRouteButton','landscapeShowSpeaker','landscapeShowNumber']:
+for name in ['landscapeShowLabel','landscapeShowSpeaker']:
     assert 'val '+name+':Boolean=false' in fields
-assert 'landscapeShowRouteButton=true,landscapeShowSpeaker=true,landscapeShowNumber=true,landscapeShowLabel=false' in s
+for name in ['landscapeShowRouteButton','landscapeShowNumber']:
+    assert 'val '+name+':Boolean=true' in fields
+assert 'landscapeShowSpeaker=true,' in s
+assert 'landscapeDecorationsV4' in s
 assert 'Clean style' not in activity and 'Photo style' not in activity
 assert 'capWeight' in board and 'uLensMode' in board and 'uFlow' in board
 assert 'lensMode=1f,flow=flow' in land and 'holdTarget=1f;hasDragged=false' in capsule
@@ -229,9 +232,9 @@ print('PASS: hardware capture conversion, true frosted track, persistent optical
 assert 'float circleMap(float x)' in full and 'float3 spectralSample' in full
 assert 'spectralSample(lensPos,splitVec)' in full and 'depthDir * outward' in full
 assert 'val fillWidth=usable*progress' in land and 'usable*progress+elastic' not in land
-assert 'LandscapeGlassGeometry.layout(slot,vis,true,false' in land
+assert 'LandscapeGlassGeometry.layout(slot,vis,cfg.landscapeShowRouteButton,cfg.landscapeShowLabel' in land
 assert 'Landscape optics: ' in land
-assert 'if(geometry.route.contains(e.x,e.y))' in capsule
+assert 'if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y))' in capsule
 for level in [0,.01,.25,.50,.60,.75,1]:
     assert 0<=160*level<=160
 print('PASS: hybrid source optics, bounded progress lens, permanent reference controls')
@@ -280,3 +283,11 @@ assert 'Wide-cap GPU refraction drawn' in reference
 assert 'RadialGradient(glowX,glowY' not in land
 assert 'trackSaturation' in land and 'Optical calibration scene' in activity
 print('PASS: wide cap displacement at rest and explicit optical fallback')
+
+assert 'if(cfg.landscapeShowNumber)c.drawText' in land
+assert 'if(cfg.landscapeShowLabel)' in land
+assert 'settings.copy(landscapeShowNumber=checked)' in activity
+assert 'settings.copy(landscapeShowRouteButton=checked)' in activity
+assert 'settings.copy(landscapeShowLabel=checked)' in activity
+assert 'iconScale*.88f' in land
+print('PASS: independent landscape decorations, number toggle and permanent speaker')

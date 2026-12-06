@@ -1,4 +1,4 @@
-# iOSVolume — 1.1.8
+# iOSVolume — 1.1.9
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -107,3 +107,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 
 
 1.1.8: Source-derived wide-cap optics. GlassLayer 1.3.0's signed-distance circleMap displacement, radial depth term and signed corner chromatic sampling remain the base; a broad rounded-end optical field replaces the earlier narrow cap weight. GlassBoard's sharp/soft blending is retained with a softly frosted center and clear displaced cap. All optical color comes from the actual mapped capture, with subtle neutral tint and directional rim; fake fallback highlight removed. Outer blur is less tinted and less saturated. Calibration preview uses a moving high-contrast boundary through the actual renderer, not a mock rendering. Existing volume fraction clipping, geometry, animation, permanent icons and lock-screen restrictions unchanged. The numerical test below models the new shader's displacement on a synthetic boundary; it is not an Android GPU or device test.
+
+
+1.1.9: Independent landscape toggles for the floating output button, Volume / Slider label, and numerical level. The speaker remains visible and is approximately 13% larger. Preserve the previously visible route/number and hidden label on upgrade, then honor each saved toggle. Slightly clearer primary lens body with reduced tint; retain wide-cap refraction, live blur, original height and motion. Actual device rendering and compilation require verification.

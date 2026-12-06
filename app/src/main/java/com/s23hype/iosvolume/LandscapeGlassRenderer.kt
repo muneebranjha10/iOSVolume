@@ -100,7 +100,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
     fun draw(c:Canvas,slot:RectF,level:Float,target:Float,reveal:Float,stretch:Float,velocity:Float,
              blurred:Shader?,sharp:Shader?,glyph:AudioGlyph,pressed:Boolean,engaged:Float=0f,exiting:Boolean=false,liveHud:Boolean=false):LandscapeGlassGeometry.Layout{
         val vis=reveal.coerceIn(0f,1f)
-        val geo=LandscapeGlassGeometry.layout(slot,vis,true,false,level,stretch*cfg.motionFactor(cfg.stretchAmount),engaged,cfg.landscapePositionX,cfg.landscapeY,exiting,cfg.compactSize)
+        val geo=LandscapeGlassGeometry.layout(slot,vis,cfg.landscapeShowRouteButton,cfg.landscapeShowLabel,level,stretch*cfg.motionFactor(cfg.stretchAmount),engaged,cfg.landscapePositionX,cfg.landscapeY,exiting,cfg.compactSize)
         if(vis<.003f)return geo
         val u=geo.unit;val bar=geo.track
         val intensity=(cfg.landscapeGlassIntensity/100f).coerceIn(0f,2f)
@@ -131,7 +131,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
                 val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
                 val primary=cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
-                    referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.22f*intensity)
+                    referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.13f*intensity)
                 val imported=!primary && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     fullLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.17f*intensity)
                 val pillFallback=!primary && !imported && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
@@ -154,13 +154,19 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 }
             }
         }
-        // Permanent reference controls, independent of stored legacy switches.
+        // The speaker stays permanent; label, route and numerical level are independent.
         val white=color(vis*247f,250,250,251)
         val iconScale=bar.height()/96f
         val ix=bar.left+43f*iconScale
-        speaker.draw(c,ix,bar.centerY(),iconScale*.78f,progress,white,AudioGlyph.SPEAKER)
+        speaker.draw(c,ix,bar.centerY(),iconScale*.88f,progress,white,AudioGlyph.SPEAKER)
         text.color=white;text.textAlign=Paint.Align.LEFT;text.textSize=16f*iconScale
-        c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+63f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
+        if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+68f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
+        if(cfg.landscapeShowLabel){
+            text.textSize=8f*iconScale;text.color=color(vis*220f,250,250,251)
+            c.drawText("Volume",geo.labelX,bar.centerY()-3f*iconScale,text)
+            text.textSize=15f*iconScale;text.color=white
+            c.drawText("Slider",geo.labelX,bar.centerY()+12f*iconScale,text)
+        }
         val route=geo.route
         if(!route.isEmpty){
             frostedTrack(c,route,bg,vis,intensity,reflection,pressed)

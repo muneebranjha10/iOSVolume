@@ -94,7 +94,7 @@ internal class ReferenceVolumeLens(private val density:Float) {
                 // lip. Keep the unwarped body stable instead of smearing it.
                 float3 frost = float3(soft.eval(coord).rgb);
                 float clearLip = max(smoothstep(0.28,0.92,band)*0.78,capWeight*0.97);
-                float3 col = mix(frost,detail,0.16+0.84*clearLip);
+                float3 col = mix(frost,detail,0.27+0.73*clearLip);
                 // Neutral smoke, no fixed white reflection patch. Its color
                 // and position must be driven by the captured scene.
                 float luma = dot(col,float3(0.2126,0.7152,0.0722));

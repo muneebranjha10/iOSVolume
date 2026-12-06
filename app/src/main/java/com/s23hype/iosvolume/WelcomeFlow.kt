@@ -77,7 +77,7 @@ internal class WelcomeFlow(private val activity:Activity){
         // Window animation handles both entrance and dismissal without delaying consent actions.
     }
     private fun privacy(review:Boolean){
-        page(1,"Privacy & data","iOSVolume 1.1.8",!review){box->
+        page(1,"Privacy & data","iOSVolume 1.1.9",!review){box->
             box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
             val info=label("• Appearance settings and selected app identifiers are stored on your device.\n\n• SystemUI samples the visible screen in memory for live blur and glass. The module does not save or upload captured frames.\n\n• Audio stream, output device and app playback information are used for volume controls. The module does not record microphone audio.\n\n• No analytics, account or remote data submission is added. Telegram is optional and opens externally. This acknowledgement controls the settings app, not LSPosed activation.",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(2).toFloat(),1f)}
             box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(15)})

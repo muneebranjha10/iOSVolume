@@ -557,7 +557,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val geometry=LandscapeGlassGeometry.layout(RectF(0f,0f,width.toFloat(),height.toFloat()),shown.coerceIn(0f,1f),palette.landscapeShowRouteButton,palette.landscapeShowLabel,level,stretch*palette.motionFactor(palette.stretchAmount),holdSqueeze,horizontalAnchor,horizontalVerticalAnchor,showTarget==0f,palette.compactSize)
         if(e.actionMasked==MotionEvent.ACTION_DOWN){
             if(broken || showTarget==0f || shown<.12f)return false
-            if(geometry.route.contains(e.x,e.y)){
+            if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y)){
                 routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
             }
             if(!geometry.track.contains(e.x,e.y))return false
@@ -569,7 +569,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val index=e.findPointerIndex(routePointer)
             val ended=e.actionMasked==MotionEvent.ACTION_UP || (e.actionMasked==MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex)==routePointer)
             if(ended || e.actionMasked==MotionEvent.ACTION_CANCEL || index<0){
-                val click=ended && index>=0 && geometry.route.contains(e.getX(index),e.getY(index))
+                val click=palette.landscapeShowRouteButton && ended && index>=0 && geometry.route.contains(e.getX(index),e.getY(index))
                 routePressed=false;routePointer=-1;invalidate();onAdjustmentFinished?.invoke()
                 if(click){performClick();onRouteClick?.invoke()}
             }
