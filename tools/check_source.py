@@ -167,7 +167,7 @@ assert 'if(landscape && resolved.exactLandscapeMode)' in s
 assert 'settings.copy(exactLandscapeMode=checked)' in activity
 assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);return}' in capsule
 assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
-assert 'LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY)' in module
+assert 'LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)' in module
 assert 'if(locked())source.copy(exactLandscapeMode=false)' in module
 assert 'showSystemOutputSwitcher()' in module
 assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
@@ -176,16 +176,18 @@ print('PASS: optional landscape-only glass profile, shared renderer, route actio
 
 assert 'if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur){main.postDelayed(tick,150L);return}' in module
 assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true).forDisplay(true)' in activity
-# Check that the reference geometry keeps the track and output circle inside
-# the centered slot at representative safe display sizes and orientations.
-for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(960,320)]:
-    sw=round(screen_w*.86);sh=round(min(screen_h*.28,screen_w*.165))
-    u=min(sw/666,sh/116)
-    center=sw*.565
-    assert center-333*u/2>0
-    assert center+333*u/2+14*u+96*u<=sw
-    assert 96*u<=sh
-print('PASS: centered reference track and output circle fit representative landscape screens')
+# Check compact reference proportions and all decoration combinations, in dp.
+for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(960,320),(300,250)]:
+    for route in [False,True]:
+        for label in [False,True]:
+            design=365+110*route+108*label
+            unit=min(48/96,screen_w*.92/design,screen_h*.90/116)
+            sw=round(design*unit);sh=round(116*unit)
+            u=min(sw/design,sh/116)
+            assert 96*u<=48 and 333*u<=166.5
+            assert (16+108*label+333+(14+96)*route)*u<=sw
+            assert 96*u<=sh
+print('PASS: compact reference track and all decoration layouts fit representative displays')
 
 # Verify the supplied GlassBoard shader is actually used for each landscape surface.
 board=(src / 'GlassBoardPillOptics.kt').read_text()
@@ -204,3 +206,11 @@ assert 'volumeDemo=true' in activity and 'scenePhase=t' in activity
 assert 'opticalStatus' in land and 'Test real volume HUD' in activity
 assert 'if(landscapeHud)1f' in module
 print('PASS: adjustable landscape placement and interactive optics preview')
+
+for name in ['landscapeShowLabel','landscapeShowRouteButton','landscapeShowSpeaker','landscapeShowNumber']:
+    assert 'val '+name+':Boolean=false' in fields
+assert 'landscapeCleanV3' in s and 'Clean style' in activity and 'Photo style' in activity
+assert 'capWeight' in board and 'uLensMode' in board and 'uFlow' in board
+assert 'lensMode=1f,flow=flow' in land and 'holdTarget=1f;hasDragged=false' in capsule
+assert 'if(!installedLocked && settings.exactLandscapeMode)' in module
+print('PASS: compact HUD migration, actual moving-lens sampling and compact handoff')

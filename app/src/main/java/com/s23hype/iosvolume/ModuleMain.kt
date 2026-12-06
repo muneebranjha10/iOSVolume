@@ -553,7 +553,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 val resolved=landscapeSettings(if(installed)sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode)else sessionPreferences)
                 val sessionStyle=if(installed)resolved.copy(horizontalBar=settings.horizontalBar,portraitLandscape=settings.portraitLandscape,exactLandscapeMode=settings.exactLandscapeMode)else resolved
                 val applied=if(mixer!=null) sessionStyle.copy(right=settings.right,height=settings.height,landscapeX=settings.landscapeX,landscapeY=settings.landscapeY) else sessionStyle
-                val moved = applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
+                val moved = (applied.exactLandscapeMode && (applied.landscapeShowRouteButton!=settings.landscapeShowRouteButton || applied.landscapeShowLabel!=settings.landscapeShowLabel)) || applied.right != settings.right || applied.height != settings.height || applied.landscapePositionX!=settings.landscapePositionX || applied.landscapeY!=settings.landscapeY
                 val materialChanged=applied.sliderTheme!=settings.sliderTheme || applied.resolvedMixerTheme!=settings.resolvedMixerTheme || applied.liquidBlur!=settings.liquidBlur || applied.blurRadiusDp!=settings.blurRadiusDp || applied.refractionPercent!=settings.refractionPercent || applied.safeGlass!=settings.safeGlass || applied.bodyRefraction!=settings.bodyRefraction || applied.batteryGlass!=settings.batteryGlass || applied.landscapeLiveBlur!=settings.landscapeLiveBlur
                 settings = applied;settingsLoaded=true
                 if (installed && installedLocked && !settings.lockscreenBar){dialog.dismiss();return@post}
@@ -1239,7 +1239,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         // Horizontal HUD in either orientation is edge-anchored, not inset-anchored.
         // Keyguard continues using its native OEM window without attribute changes.
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
-        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY)
+        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(safeBounds(),density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
         if(settings.horizontalBar){
             val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
@@ -1500,7 +1500,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         if(lockTransition()){dialog.dismiss();return}
         val visible = Rect()
         if (!dialog.isShowing || !mediaOnly() || !v.isShown || !v.getGlobalVisibleRect(visible) || root.alpha < .12f)return
-        if(!installedLocked && ((if(settings.horizontalBar)visible.width()<px(180f) || visible.height()<px(72f) else visible.width()<px(65f) || visible.height()<px(190f))
+        if(!installedLocked && settings.exactLandscapeMode){
+            val expected=planned(true)
+            if(visible.width()<expected.width()*.90f || visible.height()<expected.height()*.90f)return
+        }else if(!installedLocked && ((if(settings.horizontalBar)visible.width()<px(180f) || visible.height()<px(72f) else visible.width()<px(65f) || visible.height()<px(190f))
             || (if(settings.horizontalBar)root.width<px(180f) || root.height<px(72f) else root.width<px(76f) || root.height<px(205f))))return
         // If Samsung moved or resized the dialog again, abort instead of hiding its UI.
         val screen = IntArray(2); root.getLocationOnScreen(screen)

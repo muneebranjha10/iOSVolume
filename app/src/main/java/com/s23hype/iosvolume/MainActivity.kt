@@ -512,7 +512,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.1.2  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.1.3  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -638,7 +638,9 @@ class MainActivity : Activity() {
         val landscapeExact=section("Exact Landscape Glass")
         exactLandscapeSwitch=Switch(this).apply{text=tr("Enable Exact Landscape Glass");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating){previewLandscape=true;update(settings.copy(exactLandscapeMode=checked))}}}
         landscapeExact.addView(exactLandscapeSwitch,LinearLayout.LayoutParams(-1,dp(54)))
-        landscapeExact.addView(text("Adjustable glass slider with a liquid lens and optional output button. Only applies in unlocked landscape. Drag the preview or use position controls.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(text("Compact reference proportions · quiet frosted track and active liquid lens. Clean style hides the decorations; Photo style restores them.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(action("Clean style"){update(settings.copy(landscapeShowLabel=false,landscapeShowRouteButton=false,landscapeShowSpeaker=false,landscapeShowNumber=false,landscapeLiveBlur=true,landscapeLiquidFill=true))},LinearLayout.LayoutParams(-1,dp(44)))
+        landscapeExact.addView(action("Photo style"){update(settings.copy(landscapeShowLabel=true,landscapeShowRouteButton=true,landscapeShowSpeaker=true,landscapeShowNumber=true,landscapeLiveBlur=true,landscapeLiquidFill=true))},LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(6)})
         listOf("Landscape live blur","Landscape liquid fill","Landscape left label","Landscape route button","Landscape speaker icon","Landscape volume number").forEachIndexed{i,name->
             val toggle=Switch(this).apply{text=tr(name);setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(when(i){0->settings.copy(landscapeLiveBlur=checked);1->settings.copy(landscapeLiquidFill=checked);2->settings.copy(landscapeShowLabel=checked);3->settings.copy(landscapeShowRouteButton=checked);4->settings.copy(landscapeShowSpeaker=checked);else->settings.copy(landscapeShowNumber=checked)})}}
             landscapeOptionSwitches.add(toggle);landscapeExact.addView(toggle,LinearLayout.LayoutParams(-1,dp(52)))
@@ -775,7 +777,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.1.2",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.1.3",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -1095,9 +1097,9 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
         p.style=Paint.Style.STROKE;p.strokeWidth=resources.displayMetrics.density;p.color=0x45ffffff;c.drawRoundRect(phone,radius,radius,p);p.style=Paint.Style.FILL
         val unit=previewUnit()
         if(settings.exactLandscapeMode && landscapeDisplay){
-            val slot=LandscapeGlassGeometry.slot(Rect(phone.left.toInt(),phone.top.toInt(),phone.right.toInt(),phone.bottom.toInt()),unit,side,vertical)
+            val slot=LandscapeGlassGeometry.slot(Rect(phone.left.toInt(),phone.top.toInt(),phone.right.toInt(),phone.bottom.toInt()),unit,side,vertical,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
             val save=c.save();clip.reset();clip.addRoundRect(phone,radius,radius,Path.Direction.CW);c.clipPath(clip)
-            landscapeGlass.draw(c,RectF(slot),level,level,demoReveal,stretch,stretch*3f,blurredWallpaper,wallpaper,AudioGlyph.SPEAKER,false)
+            landscapeGlass.draw(c,RectF(slot),level,level,demoReveal,stretch,stretch*3f,blurredWallpaper,wallpaper,AudioGlyph.SPEAKER,false,abs(stretch).coerceIn(0f,1f))
             c.restoreToCount(save)
             if(volumeDemo)c.drawText(landscapeGlass.opticalStatus,phone.left+6f,phone.bottom+statusPaint.textSize+3f,statusPaint)
             return
@@ -1175,7 +1177,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
                 if(h>0){
                     if(settings.horizontalBar){
                         val unit=previewUnit()
-                        val specialSlot=if(settings.exactLandscapeMode)LandscapeGlassGeometry.slot(Rect(0,0,phone.width().toInt(),phone.height().toInt()),unit)else null
+                        val specialSlot=if(settings.exactLandscapeMode)LandscapeGlassGeometry.slot(Rect(0,0,phone.width().toInt(),phone.height().toInt()),unit,routeVisible=settings.landscapeShowRouteButton,labelVisible=settings.landscapeShowLabel)else null
                         val bw=specialSlot?.width()?.toFloat() ?: (if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f)*unit
                         val bh=specialSlot?.height()?.toFloat() ?: (if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f)*unit
                         val margin=0f

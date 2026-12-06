@@ -32,6 +32,8 @@ internal class GlassBoardPillOptics(private val density:Float) {
 
             uniform float uMorphEnergy;
             uniform float uReflection;
+            uniform float uLensMode;
+            uniform float uFlow;
 
             float sdRoundBox(float2 p, float2 b, float r) {
                 float2 q = abs(p) - b + r;
@@ -79,7 +81,17 @@ internal class GlassBoardPillOptics(private val density:Float) {
                 float domeNorm = clamp(domeSlope * 0.3742, 0.0, 1.0);
                 float dispMag = bevelW * (1.25 + 0.85 * refAmt + 0.55 * energy) * (0.45 + 0.55 * liq) * domeNorm;
 
-                float2 boardPos = fragCoord - n2 * dispMag;
+                // Moving glass meniscus magnifies and bends the *actual* scene.
+                // The warp is continuous in the interior, not a painted white fill.
+                float front = smoothstep(0.10, 0.96, p.x / max(halfBox.x, 1.0));
+                float capRadius = max(1.0, min(halfBox.x, halfBox.y));
+                float2 capCenter = float2(halfBox.x - capRadius, 0.0);
+                float2 capVector = p - capCenter;
+                float capDistance = length(capVector) / capRadius;
+                float capWeight = (1.0 - smoothstep(0.12, 1.15, capDistance)) * front;
+                float2 magnify = capVector * capWeight * (0.32 + energy * 0.26);
+                float2 dragWarp = float2(uFlow * capRadius * 0.24, -p.y * 0.10) * capWeight * energy;
+                float2 boardPos = fragCoord - n2 * dispMag - uLensMode * (magnify + dragWarp);
                 float3 sharpRgb = sampleSharp(boardPos);
 
                 float dispAmt = max(clamp(uDispersion, 0.0, 1.0) * (0.35 + 0.65 * liq), energy * 0.68);
@@ -93,7 +105,7 @@ internal class GlassBoardPillOptics(private val density:Float) {
                     }
                 }
 
-                float frostMask = smoothstep(0.18, 0.78, t);
+                float frostMask = smoothstep(0.18, 0.78, t) * (1.0 - uLensMode * capWeight * 0.72);
                 float softness = clamp(uBodySoftness, 0.0, 1.0) * (1.0 - 0.25 * energy);
                 float3 col = (softness > 0.01)
                     ? mix(sharpRgb, sampleSoft(boardPos), softness * frostMask)
@@ -123,6 +135,8 @@ internal class GlassBoardPillOptics(private val density:Float) {
                 float diag2 = pow(clamp(dot(n2, normalize(float2(0.62, 0.78))), 0.0, 1.0), 1.65);
                 float rimSpec = (0.24 + 0.88 * diag1 + 0.62 * diag2 + 0.35 * energy) * mix(0.88, 0.72, uIsDark);
                 float specAdd = (rimLine * 0.92 + innerSpec) * rimSpec * uReflection;
+                float capSpec = uLensMode * front * pow(clamp(dot(n2,normalize(float2(0.65,-0.76))),0.0,1.0),3.0) * smoothstep(rimW*3.0,0.0,distIn);
+                col = clamp(col + float3(capSpec*(0.16+0.12*energy)*uReflection),0.0,1.0);
                 col = clamp(col + float3(specAdd * 0.96, specAdd * 0.99, specAdd * 1.04), 0.0, 1.0);
 
                 float outerEdge = smoothstep(max(1.0 * uDensity, 1.0), 0.0, distIn);
@@ -142,7 +156,7 @@ internal class GlassBoardPillOptics(private val density:Float) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var failed=false
     fun draw(c:Canvas,box:RectF,sharp:Shader?,soft:Shader?,alpha:Float,softness:Float,
-             liquid:Float,refraction:Float,dispersion:Float,reflection:Float,energy:Float,tint:Int):Boolean {
+             liquid:Float,refraction:Float,dispersion:Float,reflection:Float,energy:Float,tint:Int,lensMode:Float=0f,flow:Float=0f):Boolean {
         if(failed || !c.isHardwareAccelerated || box.width()<2f || box.height()<2f || sharp==null)return false
         val sh=shader ?: return false
         return try{
@@ -155,11 +169,13 @@ internal class GlassBoardPillOptics(private val density:Float) {
             sh.setFloatUniform("uLiquidAmount",liquid.coerceIn(0f,1f))
             sh.setFloatUniform("uRefraction",refraction.coerceIn(0f,1f))
             sh.setFloatUniform("uDispersion",dispersion.coerceIn(0f,1f))
-            sh.setFloatUniform("uDensity",density)
+            sh.setFloatUniform("uDensity",min(density,box.height()/48f).coerceAtLeast(.2f))
             sh.setFloatUniform("uIsDark",1f)
             sh.setFloatUniform("uTint",Color.red(tint)/255f,Color.green(tint)/255f,Color.blue(tint)/255f,Color.alpha(tint)/255f)
             sh.setFloatUniform("uMorphEnergy",energy.coerceIn(0f,1f))
             sh.setFloatUniform("uReflection",reflection.coerceIn(0f,2f))
+            sh.setFloatUniform("uLensMode",lensMode.coerceIn(0f,1f))
+            sh.setFloatUniform("uFlow",flow.coerceIn(-1f,1f))
             paint.color=Color.WHITE;paint.alpha=(alpha.coerceIn(0f,1f)*255f).toInt();paint.shader=sh
             // SDF handles rounded edges and anti-aliasing; no separate fake rim.
             c.drawRect(box,paint)
