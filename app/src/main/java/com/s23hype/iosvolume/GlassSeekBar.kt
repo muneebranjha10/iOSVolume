@@ -24,7 +24,7 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
     private val active=RectF()
     private val lens=LiquidMaterial(d)
     private val matrix=Matrix()
-    private val accent=LinearGradient(0f,0f,1f,0f,intArrayOf(0xff6389e8.toInt(),0xffb8e4ff.toInt()),null,Shader.TileMode.CLAMP)
+    private val accent=LinearGradient(0f,0f,1f,0f,intArrayOf(0xff788ba9.toInt(),0xffe6ecff.toInt()),null,Shader.TileMode.CLAMP)
     private val spectrum=LinearGradient(0f,0f,1f,0f,intArrayOf(0xffff5050.toInt(),0xffffeb48.toInt(),0xff45e66b.toInt(),0xff42e9e9.toInt(),0xff4b73ff.toInt(),0xffdc50fa.toInt(),0xffff5050.toInt()),null,Shader.TileMode.CLAMP)
     private val body=LinearGradient(0f,0f,0f,1f,intArrayOf(0xd8f3fbff.toInt(),0x697f9dbf,0xb8b8d2ef.toInt()),floatArrayOf(0f,.52f,1f),Shader.TileMode.CLAMP)
     private val bevel=LinearGradient(0f,0f,0f,1f,intArrayOf(0xf0ffffff.toInt(),0x329bb7dc,0xc0cce6ff.toInt()),null,Shader.TileMode.CLAMP)
@@ -40,12 +40,13 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         thumbOffset=thumb.intrinsicWidth/2
         setPadding(px(19f).toInt(),0,px(19f).toInt(),0)
         splitTrack=false
-        minimumHeight=px(34f).toInt()
+        minimumHeight=px(44f).toInt()
     }
     private fun px(v:Float)=v*d
     private fun animateHeld(to:Float){
         if(targetHeld==to)return
         targetHeld=to;holdAnim?.cancel()
+        if(!ValueAnimator.areAnimatorsEnabled()){held=to;invalidate();return}
         holdAnim=ValueAnimator.ofFloat(held,to).apply{
             duration=if(to>0f)210L else 350L
             interpolator=if(to>0f)PathInterpolator(.19f,.8f,.25f,1f) else android.view.animation.OvershootInterpolator(.9f)
@@ -74,7 +75,7 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         val motion=held.coerceIn(0f,1.1f)
         val half=px(3.2f+2.0f*motion)
         track.set(left,y-half,right,y+half)
-        paint.shader=null;paint.style=Paint.Style.FILL;paint.color=0xff303c4d.toInt()
+        paint.shader=null;paint.style=Paint.Style.FILL;paint.color=0xff25262d.toInt()
         c.drawRoundRect(track,half,half,paint)
         val shader=if(hueTrack)spectrum else accent
         matrix.setScale(right-left,1f);matrix.postTranslate(left,0f);shader.setLocalMatrix(matrix)

@@ -48,8 +48,7 @@ internal class WelcomeFlow(private val activity:Activity){
     private fun button(title:String,primary:Boolean,click:()->Unit)=Button(activity).apply{
         text=UiText.tr(activity,title);isAllCaps=false;textSize=14f;setTextColor(Color.WHITE)
         minHeight=0;minimumHeight=0
-        val bg=GradientDrawable().apply{setColor(if(primary)0xff21436a.toInt() else 0x192b354a);cornerRadius=dp(18).toFloat();setStroke(dp(1),0x35b9d8fa)}
-        background=RippleDrawable(ColorStateList.valueOf(0x30ffffff),bg,null)
+        background=AmoledGlass.ripple(context,20f,primary)
         setOnClickListener{performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);click()}
     }
     private fun page(kind:Int,title:String,description:String,required:Boolean,build:(LinearLayout)->Unit){
@@ -59,9 +58,7 @@ internal class WelcomeFlow(private val activity:Activity){
         val shell=LinearLayout(activity).apply{
             orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL
             setPadding(dp(18),dp(16),dp(18),dp(18))
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(0xff172334.toInt(),0xff090d16.toInt(),0xff101321.toInt())).apply{
-                cornerRadius=dp(30).toFloat();setStroke(dp(1),0x66afc8e8)
-            }
+            background=AmoledGlass.card(context,32f,true)
         }
         shell.addView(DepthEmblem(activity,kind),LinearLayout.LayoutParams(-1,dp(125)))
         shell.addView(label(title,25f,Color.WHITE,true))
@@ -72,7 +69,7 @@ internal class WelcomeFlow(private val activity:Activity){
         d.show()
         d.window?.let{RefreshTarget.apply(it,scroll)}
         d.window?.apply{
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);setDimAmount(.64f)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);setDimAmount(.80f)
             setLayout((activity.resources.displayMetrics.widthPixels-dp(34)).coerceAtMost(dp(420)),WindowManager.LayoutParams.WRAP_CONTENT)
         }
         dialog=d
@@ -81,7 +78,7 @@ internal class WelcomeFlow(private val activity:Activity){
             .setInterpolator(PathInterpolator(.20f,.75f,.25f,1f)).start()
     }
     private fun privacy(review:Boolean){
-        page(1,"Privacy & data","iOSVolume 1.0.0",!review){box->
+        page(1,"Privacy & data","iOSVolume 1.0.1",!review){box->
             box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
             val info=label("• Appearance settings and selected app identifiers are stored on your device.\n\n• SystemUI samples the visible screen in memory for live blur and glass. The module does not save or upload captured frames.\n\n• Audio stream, output device and app playback information are used for volume controls. The module does not record microphone audio.\n\n• No analytics, account or remote data submission is added. Telegram is optional and opens externally. This acknowledgement controls the settings app, not LSPosed activation.",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(2).toFloat(),1f)}
             box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
@@ -116,6 +113,7 @@ internal class DepthEmblem(context:Context,private val kind:Int):View(context){
     private var animator:ValueAnimator?=null
     override fun onAttachedToWindow(){
         super.onAttachedToWindow()
+        if(!ValueAnimator.areAnimatorsEnabled())return
         animator=ValueAnimator.ofFloat(0f,1f).apply{
             duration=6800L;repeatCount=ValueAnimator.INFINITE;interpolator=LinearInterpolator()
             addUpdateListener{phase=it.animatedValue as Float;postInvalidateOnAnimation()};start()

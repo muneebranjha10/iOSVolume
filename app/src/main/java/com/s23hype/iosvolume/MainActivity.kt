@@ -141,12 +141,12 @@ class MainActivity : Activity() {
         if(changedTheme)animateTheme(settings.theme.toFloat())
     }
     private fun materialFor(view:View,radius:Float):android.graphics.drawable.Drawable =
-        shape(0xff171b22.toInt(),radius.toInt(),0xff303744.toInt())
+        AmoledGlass.card(view.context,radius)
     private fun applyTheme(){
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff0c0f14.toInt()))
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
         atmosphere.pauseMotion()
         glassViews.forEach{it.invalidate()}
-        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=0f}
+        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=2f}
     }
     private fun animateTheme(target:Float){applyTheme()}
     private fun render(animate:Boolean=true){
@@ -281,7 +281,7 @@ class MainActivity : Activity() {
     private fun colorLabel(color:Int):String=if(color==0)tr("Auto") else String.format(java.util.Locale.US,"#%06X",color and 0xffffff)
     private fun chooseColor(title:String,current:Int,defaultColor:Int,change:(Int)->Unit){
         val dialog=android.app.Dialog(this)
-        val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(18));background=shape(0xff161c28.toInt(),28,0xff3d495b.toInt())}
+        val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(18),dp(20),dp(18));background=AmoledGlass.card(context,30f,true)}
         layout.addView(text(title,23f,Color.WHITE,true))
         layout.addView(text("Choose any color",12f,0xffa7b5ca.toInt()).apply{setPadding(0,dp(4),0,dp(14))})
         var chosen=if(current==0)0xfffafaf8.toInt()else current
@@ -289,7 +289,7 @@ class MainActivity : Activity() {
         val hsv=FloatArray(3);Color.colorToHSV(chosen,hsv)
         val sample=text(colorLabel(chosen),18f,Color.BLACK,true).apply{gravity=Gravity.CENTER;background=shape(chosen,18)}
         layout.addView(sample,LinearLayout.LayoutParams(-1,dp(76)))
-        val field=EditText(this).apply{isSingleLine=true;hint="#RRGGBB";setTextColor(Color.WHITE);setHintTextColor(0xff9caabf.toInt());setText(colorLabel(chosen));inputType=android.text.InputType.TYPE_CLASS_TEXT;setPadding(dp(13),0,dp(13),0);background=shape(0xff232c39.toInt(),14)}
+        val field=EditText(this).apply{isSingleLine=true;hint="#RRGGBB";setTextColor(Color.WHITE);setHintTextColor(0xff9caabf.toInt());setText(colorLabel(chosen));inputType=android.text.InputType.TYPE_CLASS_TEXT;setPadding(dp(13),0,dp(13),0);background=AmoledGlass.card(context,15f)}
         layout.addView(field,LinearLayout.LayoutParams(-1,dp(49)).apply{topMargin=dp(12)})
         val names=listOf("Hue","Saturation","Brightness").map{tr(it)}
         val bars=ArrayList<SeekBar>()
@@ -332,7 +332,7 @@ class MainActivity : Activity() {
             val raw=field.text.toString().trim().removePrefix("#")
             val valid=if(raw.length==6)runCatching{Color.parseColor("#"+raw)}.getOrNull()else null
             if(valid==null)field.error=tr("Enter six hex digits") else {change(valid);dialog.dismiss()}
-        }.apply{background=shape(0xff91b7ff.toInt(),16);setTextColor(0xff0d1b32.toInt())},LinearLayout.LayoutParams(0,dp(45),1f))
+        }.apply{background=AmoledGlass.ripple(context,16f,true);setTextColor(Color.WHITE)},LinearLayout.LayoutParams(0,dp(45),1f))
         layout.addView(actions,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
         val scroll=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(layout)}
         dialog.setContentView(scroll);redraw();dialog.show()
@@ -358,13 +358,13 @@ class MainActivity : Activity() {
     }
     private fun section(title:String):LinearLayout{
         val group=LinearLayout(this).apply{
-            orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(17),dp(18),dp(17))
+            orientation=LinearLayout.VERTICAL;setPadding(dp(19),dp(19),dp(19),dp(19))
         }
         panels.add(group);glassViews.add(group)
-        group.background=materialFor(group,24f)
+        group.background=materialFor(group,26f)
         group.elevation=0f
         body.addView(group,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(15)})
-        group.addView(text(title,19f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        group.addView(text(title,20f,Color.WHITE,true).apply{letterSpacing=-.025f},LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
         val help=FeatureHelp.help(this,title)
         if(help.isNotEmpty())group.addView(text(help,13f,0xffb6c1d2.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         return group
@@ -375,7 +375,7 @@ class MainActivity : Activity() {
     private fun menuRow(title:String,subtitle:String,symbol:String,page:Int):View{
         val line=LinearLayout(this).apply{
             orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(15),dp(13),dp(15),dp(13))
-            background=RippleDrawable(ColorStateList.valueOf(0x24ffffff),shape(0xff171b25.toInt(),22,0xff292f3b.toInt()),null)
+            background=AmoledGlass.ripple(context,24f)
             isClickable=true;isFocusable=true;contentDescription="${tr(title)}, ${tr(subtitle)}"
             setOnClickListener{performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);showPage(page,true)}
             setOnTouchListener{v,event->when(event.actionMasked){
@@ -383,9 +383,9 @@ class MainActivity : Activity() {
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->v.animate().scaleX(1f).scaleY(1f).setDuration(250).setInterpolator(android.view.animation.OvershootInterpolator(.9f)).start()
             };false}
         }
-        line.addView(text(symbol,22f,0xffb7d4ff.toInt(),true).apply{gravity=Gravity.CENTER;background=shape(0xff26344a.toInt(),14)},LinearLayout.LayoutParams(dp(46),dp(46)))
+        line.addView(GlassMenuIcon(this,page).apply{background=AmoledGlass.card(context,16f,true)},LinearLayout.LayoutParams(dp(48),dp(48)))
         val labels=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.START or Gravity.CENTER_VERTICAL;setPaddingRelative(dp(13),0,dp(8),0)}
-        labels.addView(text(title,16f,Color.WHITE,true));labels.addView(text(FeatureHelp.help(this,title).ifEmpty{subtitle},12f,0xffa0a9ba.toInt()).apply{setPadding(0,dp(3),0,0)})
+        labels.addView(text(title,17f,Color.WHITE,true).apply{letterSpacing=-.015f});labels.addView(text(subtitle,12f,0xffa6a8b1.toInt()).apply{setPadding(0,dp(4),0,0)})
         line.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
         line.addView(MenuChevron(this,false),LinearLayout.LayoutParams(dp(24),dp(44)))
         return line
@@ -413,8 +413,8 @@ class MainActivity : Activity() {
             screenScroll.scrollTo(0,0)
             if(animate && ValueAnimator.areAnimatorsEnabled()){
                 entering.forEachIndexed{i,v->
-                    v.alpha=0f;v.translationX=dp(36)*direction;v.translationY=dp(12).toFloat();v.scaleX=.96f;v.scaleY=.96f
-                    v.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay((i*45L).coerceAtMost(180L)).setDuration(420L).setInterpolator(PathInterpolator(.16f,.86f,.24f,1f)).start()
+                    v.alpha=0f;v.translationX=dp(16)*direction;v.translationY=dp(8).toFloat();v.scaleX=.985f;v.scaleY=.985f
+                    v.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay((i*24L).coerceAtMost(96L)).setDuration(300L).setInterpolator(PathInterpolator(.16f,.86f,.24f,1f)).start()
                 }
                 pageTitle.animate().cancel();pageTitle.alpha=.35f;pageTitle.translationX=dp(8)*direction
                 pageTitle.animate().alpha(1f).translationX(0f).setDuration(330L).start()
@@ -426,8 +426,7 @@ class MainActivity : Activity() {
         text=tr(label);isAllCaps=false;textSize=14f;setTextColor(Color.WHITE);includeFontPadding=false;gravity=Gravity.CENTER;maxLines=2
         setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         minHeight=0;minimumHeight=0;setPadding(dp(14),0,dp(14),0)
-        val bg=shape(0xff242b38.toInt(),16,0xff384151.toInt())
-        background=RippleDrawable(ColorStateList.valueOf(0x30ffffff),bg,null)
+        background=AmoledGlass.ripple(context,18f,true)
         setOnTouchListener{v,e->
             when(e.actionMasked){MotionEvent.ACTION_DOWN->v.animate().scaleX(.96f).scaleY(.94f).setDuration(110L).start()
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->v.animate().scaleX(1f).scaleY(1f).setDuration(280L).setInterpolator(android.view.animation.OvershootInterpolator(.8f)).start()};false
@@ -440,11 +439,13 @@ class MainActivity : Activity() {
         window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=Color.TRANSPARENT
         window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         window.decorView.systemUiVisibility=0
+        window.insetsController?.setSystemBarsAppearance(0,android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        window.isNavigationBarContrastEnforced=false
         blurSupported=false
         val root=FrameLayout(this)
         root.post{RefreshTarget.apply(window,root)}
         atmosphere=SettingsAtmosphere(this)
-        root.setBackgroundColor(0xff0c0f14.toInt())
+        root.setBackgroundColor(Color.BLACK)
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         root.addView(shell,FrameLayout.LayoutParams(-1,-1))
         val scroll=ScrollView(this).apply{isFillViewport=true;isVerticalScrollBarEnabled=false;clipToPadding=false};screenScroll=scroll
@@ -455,27 +456,28 @@ class MainActivity : Activity() {
             shell.setPadding(bars.left,bars.top,bars.right,bars.bottom)
             insets
         }
-        val toolbar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(6),dp(18),dp(8));background=shape(0xff10151e.toInt(),0)}
-        backButton=MenuChevron(this,true).apply{contentDescription=tr("Back to menu");isClickable=true;isFocusable=true;background=RippleDrawable(ColorStateList.valueOf(0x35ffffff),shape(0xff222a37.toInt(),15),null);setOnClickListener{showPage(0,true)}}
+        val toolbar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(8),dp(18),dp(10));setBackgroundColor(Color.BLACK)}
+        backButton=MenuChevron(this,true).apply{contentDescription=tr("Back to menu");isClickable=true;isFocusable=true;background=AmoledGlass.ripple(context,22f,true);setOnClickListener{showPage(0,true)}}
         toolbar.addView(backButton,LinearLayout.LayoutParams(dp(44),dp(44)))
         pageTitle=text("iOSVolume",23f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.025f;isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(dp(8),0,dp(8),0);setAutoSizeTextTypeUniformWithConfiguration(14,23,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
         toolbar.addView(pageTitle,LinearLayout.LayoutParams(0,dp(50),1f))
         toolbar.addView(text("文",18f,0xffd6e5ff.toInt(),true).apply{
             gravity=Gravity.CENTER;contentDescription=tr("Language");isClickable=true;isFocusable=true
-            background=RippleDrawable(ColorStateList.valueOf(0x30ffffff),shape(0xff242b36.toInt(),14),null)
+            background=AmoledGlass.ripple(context,22f,true)
             setOnClickListener{UiText.choose(this@MainActivity)}
         },LinearLayout.LayoutParams(dp(44),dp(44)))
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
-        val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(12),dp(12),dp(12),dp(17));background=shape(0xff151b27.toInt(),28,0xff2a3547.toInt())}
-        header.addView(text("iOSVolume",26f,Color.WHITE,true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2))
-        header.addView(text("Make it yours",16f,0xffc8d3e3.toInt(),false).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.0.0  ·  s23_hype",12f,0xffa4b3cc.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(20),dp(8),dp(20),dp(22));background=AmoledGlass.card(context,32f,true)}
+        header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
+        header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
+        header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
+        header.addView(text("1.0.1  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         body.addView(menu,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(17)})
         val entries=listOf(Triple("Appearance","Glass, blur and refraction","◈"),Triple("Colors & lighting","Fill, icons and edge glow","◉"),Triple("Layout & motion","Position, preview and animation","≋"),Triple("Volume controls","Mixer, calls and individual apps","☷"),Triple("About","Privacy information","ⓘ"),Triple("Animation studio","Advanced spring and motion controls","↝"))
-        entries.forEachIndexed{i,item->menu.addView(menuRow(item.first,item.second,item.third,i+1),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})}
+        listOf(0,1,2,3,5,4).forEach{i->val item=entries[i];menu.addView(menuRow(item.first,item.second,item.third,i+1),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)})}
         val appearance=section("Default material")
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
         appearance.addView(themeChoice,LinearLayout.LayoutParams(-1,dp(48)))
@@ -714,7 +716,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.0.0",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.0.1",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -733,12 +735,13 @@ class MainActivity : Activity() {
         behavior.removeView(callHint);visibility.addView(callHint,LinearLayout.LayoutParams(-1,-2))
         onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0)showPage(0,true)else finish()}
         for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
-            choice.source=null;glassViews.add(choice)
+            glassViews.add(choice)
         }
         // Allow translated switches to wrap instead of clipping fixed-height rows.
         fun fitLabels(v:View){
             if(v is Switch){
-                v.minHeight=dp(52)
+                v.minHeight=dp(54)
+                AmoledGlass.styleSwitch(v)
                 v.layoutParams=v.layoutParams.apply{height=android.view.ViewGroup.LayoutParams.WRAP_CONTENT}
                 v.setPaddingRelative(v.paddingStart,dp(9),v.paddingEnd,dp(9))
             }
@@ -818,9 +821,9 @@ private class GlassChoice(context:Context,labels:List<String>,private val change
         val next=index.coerceIn(0,childCount-1)
         if(next==current && (animate || position==next.toFloat()))return
         current=next
-        for(i in 0 until childCount)getChildAt(i).isSelected=i==next
+        for(i in 0 until childCount){getChildAt(i).isSelected=i==next;(getChildAt(i) as TextView).setTextColor(if(i==next)Color.WHITE else 0xffb5b6c0.toInt())}
         animator?.cancel()
-        if(!animate){position=next.toFloat();invalidate();return}
+        if(!animate || !ValueAnimator.areAnimatorsEnabled()){position=next.toFloat();invalidate();return}
         animator=ValueAnimator.ofFloat(position,next.toFloat()).apply{
             duration=340;interpolator=PathInterpolator(.20f,.75f,.25f,1f)
             addUpdateListener{position=it.animatedValue as Float;invalidate()};start()
@@ -828,15 +831,21 @@ private class GlassChoice(context:Context,labels:List<String>,private val change
     }
     override fun onDraw(c:Canvas){
         val radius=17*d
-        p.color=0xff121720.toInt();c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),radius,radius,p)
+        if(width<=0 || height<=0)return
+        p.shader=null;p.color=0xff08090c.toInt();c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),radius,radius,p)
+        p.style=Paint.Style.STROKE;p.strokeWidth=.75f*d;p.color=0x26ffffff;c.drawRoundRect(d*.5f,d*.5f,width-d*.5f,height-d*.5f,radius,radius,p);p.style=Paint.Style.FILL
         val w=(width-paddingLeft-paddingRight).toFloat()/childCount.coerceAtLeast(1)
         val x=paddingLeft+w*(if(layoutDirection==View.LAYOUT_DIRECTION_RTL)childCount-1-position else position)
         selectedRect.set(x,paddingTop.toFloat(),x+w,height-paddingBottom.toFloat())
-        if(material.toInt()!=2 || !lens.draw(c,p,selectedRect,13*d,source?.invoke(),255,0x353c536d)){
-            p.color=0xff354662.toInt()
-            c.drawRoundRect(selectedRect,13*d,13*d,p)
+        val glass=LinearGradient(selectedRect.left,selectedRect.top,selectedRect.right,selectedRect.bottom,
+            intArrayOf(0xff4a566b.toInt(),0xff232731.toInt(),0xff424052.toInt()),null,Shader.TileMode.CLAMP)
+        if(material.toInt()!=2 || !lens.draw(c,p,selectedRect,13*d,glass,255,0x25373c49)){
+            p.color=Color.WHITE;p.shader=glass
+            c.drawRoundRect(selectedRect,13*d,13*d,p);p.shader=null
         }
-        p.style=Paint.Style.STROKE;p.strokeWidth=.75f*d;p.color=0x558da9d1;c.drawRoundRect(selectedRect,13*d,13*d,p);p.style=Paint.Style.FILL
+        p.style=Paint.Style.STROKE;p.strokeWidth=.85f*d
+        p.shader=LinearGradient(selectedRect.left,selectedRect.top,selectedRect.right,selectedRect.bottom,intArrayOf(0xc8ffffff.toInt(),0x20ffffff,0x65b9c9ee),null,Shader.TileMode.CLAMP)
+        p.color=Color.WHITE;c.drawRoundRect(selectedRect,13*d,13*d,p);p.shader=null;p.style=Paint.Style.FILL
         super.onDraw(c)
     }
     override fun onDetachedFromWindow(){animator?.cancel();super.onDetachedFromWindow()}

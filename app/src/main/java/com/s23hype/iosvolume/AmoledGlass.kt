@@ -1,0 +1,147 @@
+package com.s23hype.iosvolume
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.*
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.view.View
+import android.widget.Switch
+import kotlin.math.min
+
+/** App-only material. No wallpaper access, screen capture, or ongoing animation. */
+internal object AmoledGlass {
+    fun card(context: Context, radius: Float, raised: Boolean = false): Drawable =
+        GlassCard(context.resources.displayMetrics.density, radius, raised)
+
+    fun ripple(context: Context, radius: Float, raised: Boolean = false): Drawable {
+        val mask = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = radius * context.resources.displayMetrics.density
+        }
+        return RippleDrawable(ColorStateList.valueOf(0x2cffffff), card(context, radius, raised), mask)
+    }
+
+    fun styleSwitch(view: Switch) {
+        val states = arrayOf(intArrayOf(-android.R.attr.state_enabled),
+            intArrayOf(android.R.attr.state_checked), intArrayOf())
+        view.thumbTintList = ColorStateList(states, intArrayOf(0xff74747d.toInt(),0xfff6f7ff.toInt(),0xffb6b7c1.toInt()))
+        view.trackTintList = ColorStateList(states, intArrayOf(0xff17171a.toInt(),0xff8397b8.toInt(),0xff34343b.toInt()))
+        view.splitTrack = false
+        view.switchPadding = (12 * view.resources.displayMetrics.density).toInt()
+    }
+}
+
+/** Cached gradients keep long settings pages cheap to scroll. */
+private class GlassCard(private val density: Float, private val radiusDp: Float,
+                        private val raised: Boolean): Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private val rim = RectF()
+    private var body: Shader? = null
+    private var edge: Shader? = null
+    private var sheen: Shader? = null
+    private var opacity = 255
+    private var filter: ColorFilter? = null
+
+    override fun onBoundsChange(bounds: Rect) {
+        super.onBoundsChange(bounds)
+        rect.set(bounds)
+        rim.set(rect); rim.inset(density*.55f,density*.55f)
+        if (rect.isEmpty) return
+        val colors = if (raised) intArrayOf(0xff222630.toInt(),0xff101116.toInt(),0xff0c0d11.toInt(),0xff191923.toInt())
+            else intArrayOf(0xff17191f.toInt(),0xff0c0d10.toInt(),0xff09090b.toInt(),0xff14151a.toInt())
+        body = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,colors,floatArrayOf(0f,.26f,.70f,1f),Shader.TileMode.CLAMP)
+        edge = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,
+            intArrayOf(0x88e0ebff.toInt(),0x20ffffff,0x14ffffff,0x668ea0c4),floatArrayOf(0f,.25f,.64f,1f),Shader.TileMode.CLAMP)
+        sheen = RadialGradient(rect.left+rect.width()*.18f,rect.top,rect.width().coerceAtLeast(1f)*.80f,
+            intArrayOf(if(raised)0x257a9cdb else 0x107b9edc,0x00000000),null,Shader.TileMode.CLAMP)
+    }
+    override fun draw(canvas: Canvas) {
+        if (rect.isEmpty) return
+        val radius = (radiusDp*density).coerceAtMost(min(rect.width(),rect.height())*.5f)
+        paint.color = Color.WHITE;paint.alpha=opacity;paint.colorFilter=filter;paint.style=Paint.Style.FILL
+        paint.shader=body;canvas.drawRoundRect(rect,radius,radius,paint)
+        paint.shader=sheen;canvas.drawRoundRect(rect,radius,radius,paint)
+        if(!rim.isEmpty){
+            paint.shader=edge;paint.style=Paint.Style.STROKE;paint.strokeWidth=density*.85f
+            canvas.drawRoundRect(rim,(radius-density*.55f).coerceAtLeast(0f),(radius-density*.55f).coerceAtLeast(0f),paint)
+        }
+        paint.shader=null;paint.style=Paint.Style.FILL
+    }
+    override fun getOutline(outline: Outline) {
+        outline.setRoundRect(bounds,(radiusDp*density).coerceAtMost(min(bounds.width(),bounds.height())*.5f))
+        outline.alpha=opacity/255f
+    }
+    override fun setAlpha(alpha: Int) { opacity=alpha.coerceIn(0,255);invalidateSelf() }
+    override fun setColorFilter(colorFilter: ColorFilter?) { filter=colorFilter;invalidateSelf() }
+    @Deprecated("Deprecated in Android") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Decorative optical preview on a synthetic gradient, independent of actual audio. */
+internal class GlassHero(context: Context): View(context) {
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r=RectF()
+    private val lens=LiquidMaterial(1f)
+    private val source=LinearGradient(-100f,-70f,100f,70f,
+        intArrayOf(0xff1d2331.toInt(),0xff738bb0.toInt(),0xff242837.toInt(),0xff887da5.toInt()),null,Shader.TileMode.CLAMP)
+    private val rim=LinearGradient(-100f,-70f,100f,70f,intArrayOf(0xfff3f6ff.toInt(),0x30ffffff,0xffa1b7df.toInt()),null,Shader.TileMode.CLAMP)
+    private val glow=RadialGradient(0f,0f,100f,intArrayOf(0x4c7b9acb,0x187b9acb,0x007b9acb),null,Shader.TileMode.CLAMP)
+    private val clip=Path()
+    init { importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO }
+    override fun onDraw(canvas: Canvas) {
+        val scale=min(width/236f,height/164f)
+        if(scale<=0f)return
+        val save=canvas.save()
+        canvas.translate(width*.5f,height*.5f);canvas.scale(scale,scale)
+        p.color=Color.WHITE;p.shader=glow;canvas.drawCircle(0f,0f,100f,p);p.shader=null
+        capsule(canvas,-51f,12f,29f,91f,.38f,-12f)
+        capsule(canvas,52f,10f,32f,104f,.67f,12f)
+        capsule(canvas,0f,-1f,47f,137f,.56f,0f)
+        canvas.restoreToCount(save)
+    }
+    private fun capsule(c:Canvas,x:Float,y:Float,w:Float,h:Float,fill:Float,rotation:Float){
+        val save=c.save();c.rotate(rotation,x,y)
+        r.set(x-w/2,y-h/2,x+w/2,y+h/2);val rad=w/2
+        p.shader=null;p.color=0x99000000.toInt()
+        c.drawRoundRect(r.left+2,r.top+4,r.right+2,r.bottom+4,rad,rad,p)
+        if(!lens.draw(c,p,r,rad,source,235,0x4a141821)){
+            p.color=Color.WHITE;p.shader=source;c.drawRoundRect(r,rad,rad,p);p.shader=null
+        }
+        clip.reset();clip.addRoundRect(r,rad,rad,Path.Direction.CW)
+        val clipped=c.save();c.clipPath(clip);p.shader=null;p.color=0xeaf0f4ff.toInt()
+        c.drawRect(r.left,r.bottom-r.height()*fill,r.right,r.bottom,p);c.restoreToCount(clipped)
+        p.color=Color.WHITE;p.shader=rim;p.style=Paint.Style.STROKE;p.strokeWidth=1.1f
+        c.drawRoundRect(r,rad,rad,p);p.shader=null;p.style=Paint.Style.FILL
+        p.color=0xff373f50.toInt()
+        val cy=r.bottom-16f;val cx=r.centerX()
+        c.drawRoundRect(cx-6f,cy-3f,cx-2f,cy+3f,1f,1f,p)
+        clip.reset();clip.moveTo(cx-2f,cy-3f);clip.lineTo(cx+3f,cy-7f);clip.lineTo(cx+3f,cy+7f);clip.lineTo(cx-2f,cy+3f);clip.close();c.drawPath(clip,p)
+        p.style=Paint.Style.STROKE;p.strokeWidth=1.25f;p.strokeCap=Paint.Cap.ROUND
+        c.drawArc(cx,cy-6f,cx+10f,cy+6f,-53f,106f,false,p);p.style=Paint.Style.FILL
+        c.restoreToCount(save)
+    }
+}
+
+/** Vector symbols rather than font-dependent decorative characters. */
+internal class GlassMenuIcon(context:Context,private val page:Int):View(context){
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+        color=0xffd5e0f7.toInt();style=Paint.Style.STROKE;strokeWidth=1.65f;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
+    }
+    private val path=Path()
+    init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
+    override fun onDraw(c:Canvas){
+        val s=min(width,height)/48f;if(s<=0f)return
+        val save=c.save();c.translate(width/2f,height/2f);c.scale(s,s)
+        when(page){
+            1->{path.reset();path.moveTo(0f,-12f);path.lineTo(12f,0f);path.lineTo(0f,12f);path.lineTo(-12f,0f);path.close();c.drawPath(path,p);c.drawLine(-6f,0f,0f,-6f,p)}
+            2->{c.drawCircle(0f,0f,8f,p);for(i in 0..7){val a=i*Math.PI/4;c.drawLine((kotlin.math.cos(a)*11).toFloat(),(kotlin.math.sin(a)*11).toFloat(),(kotlin.math.cos(a)*14).toFloat(),(kotlin.math.sin(a)*14).toFloat(),p)}}
+            3->{path.reset();path.moveTo(-13f,3f);path.cubicTo(-8f,3f,-8f,-9f,-3f,-9f);path.cubicTo(2f,-9f,2f,9f,7f,9f);path.cubicTo(10f,9f,10f,0f,13f,0f);c.drawPath(path,p)}
+            4->{for(i in 0..2){val x=-9f+i*9f;c.drawLine(x,-12f,x,12f,p);val y=if(i==1)5f else -4f;c.drawRoundRect(x-3f,y-3f,x+3f,y+3f,2f,2f,p)}}
+            5->{c.drawCircle(0f,0f,12f,p);c.drawLine(0f,-1f,0f,7f,p);c.drawPoint(0f,-6f,p)}
+            else->{path.reset();path.moveTo(-12f,8f);path.cubicTo(-4f,8f,-5f,-10f,2f,-6f);path.cubicTo(7f,-3f,6f,4f,12f,-9f);c.drawPath(path,p);c.drawLine(6f,-9f,12f,-9f,p);c.drawLine(12f,-9f,12f,-3f,p)}
+        }
+        c.restoreToCount(save)
+    }
+}

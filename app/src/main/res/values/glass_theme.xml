@@ -1,9 +1,16 @@
 <resources>
     <style name="VolumeGlassTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowShowWallpaper">true</item>
-        <item name="android:colorAccent">#B8D5FA</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:colorAccent">#C5D6F5</item>
+        <item name="android:colorControlNormal">#A5A6B0</item>
+        <item name="android:colorControlActivated">#C5D6F5</item>
+        <item name="android:colorBackground">#000000</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

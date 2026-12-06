@@ -1,4 +1,4 @@
-# iOSVolume — 1.0.0
+# iOSVolume — 1.0.1
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 
@@ -71,3 +71,6 @@ Remote playback capsules: supported Samsung dynamic media rows (including Spotif
 0.9.31: style switching carries the current normalized height and side between vertical and horizontal bars, rather than resetting to the top. 23 language choices including Brazilian Portuguese; 60 translated core UI labels in each of 20 new languages, existing Russian/Arabic dictionaries preserved. Untranslated text falls back to English. Position precision and translations require device/native-speaker review.
 
 1.0.0: compact Exact iOS Bar (46 × 143 dp normal, 8 × 139 dp rail, 58 × 167 dp held); same reference proportions with smaller touch slots. Clean static dark settings UI, no beta gate, localized feature guidance in all 23 supported languages, privacy disclosure retained. Reduced capture ROI for full-body glass, no unnecessary preview blur, stale unpublished frame cleanup. Version is release-branded, not a claim of device-level bug-free validation. Build remains signed debug APK as before.
+
+
+1.0.1: AMOLED Liquid Glass settings redesign. True black app window, reflective dark-glass cards and buttons, shader-backed hero and segmented controls, custom menu glyphs, refreshed native switches and sliders, matching onboarding and color dialogs, and shorter navigation transitions. App-only visual changes; all volume preferences, SystemUI hooks, screen-capture policies and LSPosed scope are preserved. Glass is rendered from synthetic in-app gradients, not sampled screen content. Physical-device visual testing required.
