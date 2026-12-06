@@ -174,7 +174,7 @@ assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
 assert 'landscapeGlass.draw(c,RectF(slot)' in activity
 print('PASS: optional landscape-only glass profile, shared renderer, route action and capture guard')
 
-assert 'if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur)return' in module
+assert 'if(settings.exactLandscapeMode && mixer==null && !settings.landscapeLiveBlur){main.postDelayed(tick,150L);return}' in module
 assert 'landscapeReferencePreview.applySettings(settings.copy(exactLandscapeMode=true).forDisplay(true)' in activity
 # Check that the reference geometry keeps the track and output circle inside
 # the centered slot at representative safe display sizes and orientations.
