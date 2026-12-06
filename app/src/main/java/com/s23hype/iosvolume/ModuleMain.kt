@@ -245,6 +245,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     companion object {
         private val worker by lazy { Handler(HandlerThread("iOSVolumeCapture").apply { start() }.looper) }
         private val mixerBlur by lazy { MixerBackdropBlur() }
+        private val landscapeBlur by lazy { SoftBackdropBlur() }
         private val settingsWorker by lazy { Handler(HandlerThread("iOSVolumeSettings").apply { start() }.looper) }
         @Volatile private var cachedSettings = VolumeSettings()
         @Volatile private var haveCachedSettings=false
@@ -1352,7 +1353,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                             android.graphics.Bitmap.createBitmap(captured,l,t,w,h).also{if(it!==captured)captured.recycle()}
                         } else captured
                     }.getOrNull() else null
-                    val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(needsBlur && bitmap!=null)runCatching{
+                    val blurred=if(needsBlur && bitmap!=null && blurDp==0)bitmap else if(landscapeHud && needsBlur && bitmap!=null)landscapeBlur.createFastSoftBackdrop(bitmap,px(blurDp.toFloat()),r.width()) else if(needsBlur && bitmap!=null)runCatching{
                         // Keep the smaller blur texture at native size; the GPU maps
                         // it independently. Avoid allocating a second full-sized bitmap.
                         val ratio=((if(landscapeHud).48f else if(exactBlur).52f else .26f)/scale).coerceAtMost(1f)

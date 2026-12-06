@@ -19,7 +19,7 @@ internal object LandscapeGlassGeometry {
         val u=min(w/666f,h/116f)
         val cy=slot.centerY()+12f*u*(1f-vis)
         val trackW=333f*u*(.94f+.06f*vis);val trackH=96f*u*(.87f+.13f*vis)
-        val cx=slot.left+w*.565f
+        val cx=slot.left+w*(if(routeVisible).565f else .5f)
         val track=RectF(cx-trackW/2f,cy-trackH/2f,cx+trackW/2f,cy+trackH/2f)
         val gap=14f*u
         val route=if(routeVisible)RectF(track.right+gap,track.top,track.right+gap+trackH,track.bottom)else RectF()
@@ -32,7 +32,9 @@ internal object LandscapeGlassGeometry {
 internal class LandscapeGlassRenderer(private val density:Float){
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val text=Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)}
-    private val lens=LiquidMaterial(density)
+    private val glassTrack=GlassBoardPillOptics(density)
+    private val glassFill=GlassBoardPillOptics(density)
+    private val glassRoute=GlassBoardPillOptics(density)
     private val speaker=SpeakerGlyph()
     private val inner=RectF()
     private val rim=RectF()
@@ -40,8 +42,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
     private var cfg=VolumeSettings()
     fun configure(settings:VolumeSettings){
         cfg=settings
-        lens.configure(settings.copy(refractionPercent=118,reflectionPercent=settings.landscapeReflectionStrength,
-            rimPercent=75,depthPercent=100,tintPercent=100,glassTint=0,liquidBlur=false,bodyRefraction=false))
+
     }
     private fun color(a:Float,r:Int,g:Int,b:Int)=Color.argb(a.roundToInt().coerceIn(0,255),r,g,b)
     private fun material(c:Canvas,box:RectF,source:Shader?,vis:Float,intensity:Float,pressed:Boolean=false){
@@ -76,7 +77,9 @@ internal class LandscapeGlassRenderer(private val density:Float){
         val intensity=(cfg.landscapeGlassIntensity/100f).coerceIn(0f,2f)
         val reflection=(cfg.landscapeReflectionStrength/100f).coerceIn(0f,2f)
         val bg=if(cfg.landscapeLiveBlur)blurred ?: sharp else null
-        material(c,bar,bg,vis,intensity)
+        val source=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
+        val tint=Color.rgb((42*intensity).roundToInt().coerceIn(0,255),(40*intensity).roundToInt().coerceIn(0,255),(40*intensity).roundToInt().coerceIn(0,255))
+        if(cfg.safeGlass || !glassTrack.draw(c,bar,source,bg,vis*.92f,1f,.70f,.70f,.40f,reflection*.70f,0f,tint))material(c,bar,bg,vis,intensity)
         val inset=6f*u
         val usable=(bar.width()-2*inset).coerceAtLeast(1f)
         val progress=level.coerceIn(0f,1f)
@@ -88,10 +91,11 @@ internal class LandscapeGlassRenderer(private val density:Float){
             if(!inner.isEmpty){
                 val saved=c.save();path.reset();path.addRoundRect(inner,rr,rr,Path.Direction.CW);c.clipPath(path)
                 val opticalSource=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
-                val optical=cfg.landscapeLiquidFill && !cfg.safeGlass && lens.draw(c,paint,inner,rr,opticalSource,(vis*225).toInt(),0x48282828,volumeOptics=true,heavy=true)
+                val morphEnergy=if(cfg.landscapeLiquidFill)(abs(stretch)*.55f+abs(velocity)*.12f).coerceIn(0f,1f) else 0f
+                val optical=cfg.landscapeLiquidFill && !cfg.safeGlass && glassFill.draw(c,inner,opticalSource,bg,vis,.55f,.90f,.88f,.40f,reflection,morphEnergy,tint)
                 if(!optical && bg!=null){paint.color=Color.WHITE;paint.alpha=(vis*230).toInt();paint.shader=bg;c.drawRoundRect(inner,rr,rr,paint);paint.shader=null}
-                paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)
-                if(cfg.landscapeLiquidFill && reflection>0f){
+                if(!optical){paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)}
+                if(!optical && cfg.landscapeLiquidFill && reflection>0f){
                     val glowX=inner.right-inner.height()*.26f
                     val glowY=inner.top+inner.height()*.12f
                     paint.color=Color.WHITE;paint.alpha=(vis*min(1f,reflection)*225f).toInt()
@@ -100,31 +104,35 @@ internal class LandscapeGlassRenderer(private val density:Float){
                     c.drawRoundRect(inner,rr,rr,paint);paint.shader=null
                 }
                 c.restoreToCount(saved)
+                if(!optical){
                 paint.style=Paint.Style.STROKE;paint.strokeWidth=max(.65f,u*1.15f)
                 paint.color=Color.WHITE;paint.alpha=(vis*min(1f,reflection)*255f).toInt()
                 paint.shader=LinearGradient(inner.left,inner.bottom,inner.right,inner.top,intArrayOf(0x66ffffff,0x42ffffff,0x8bc4e3ff.toInt()),null,Shader.TileMode.CLAMP)
                 rim.set(inner);rim.inset(u*.45f,u*.45f)
                 if(!rim.isEmpty)c.drawRoundRect(rim,min(rim.height(),rim.width())/2f,min(rim.height(),rim.width())/2f,paint)
                 paint.shader=null;paint.style=Paint.Style.FILL
+                }
             }
         }
         val white=color(vis*245f,246,247,249)
-        speaker.draw(c,bar.left+42f*u,bar.centerY(),u*.82f,progress,white,glyph)
+        if(cfg.landscapeShowSpeaker)speaker.draw(c,bar.left+42f*u,bar.centerY(),u*.78f,progress,white,glyph)
         text.color=white;text.textAlign=Paint.Align.LEFT;text.textSize=16f*u
-        c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+62f*u,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
+        if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+(if(cfg.landscapeShowSpeaker)62f else 32f)*u,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
         if(cfg.landscapeShowLabel){
             text.textSize=9f*u;text.color=color(vis*215f,245,245,247)
             c.drawText("Volume",geo.labelX,bar.centerY()-4f*u,text)
             text.textSize=17f*u;text.color=white;c.drawText("Slider",geo.labelX,bar.centerY()+13f*u,text)
         }
         if(cfg.landscapeShowRouteButton){
-            val route=geo.route;material(c,route,bg,vis,intensity,pressed)
-            val x=route.centerX();val y=route.centerY();val rr=route.height()*.25f
-            paint.color=color(vis*45f,255,255,255);c.drawCircle(x,y,rr,paint)
-            paint.color=white;paint.style=Paint.Style.STROKE;paint.strokeCap=Paint.Cap.ROUND;paint.strokeWidth=2.2f*u
-            c.drawArc(x-10f*u,y-10f*u,x+10f*u,y+10f*u,132f,276f,false,paint)
-            c.drawArc(x-6f*u,y-6f*u,x+6f*u,y+6f*u,132f,276f,false,paint)
-            paint.style=Paint.Style.FILL;path.reset();path.moveTo(x,y+1f*u);path.lineTo(x-5f*u,y+9f*u);path.lineTo(x+5f*u,y+9f*u);path.close();c.drawPath(path,paint)
+            val route=geo.route
+            if(cfg.safeGlass || !glassRoute.draw(c,route,source,bg,vis*.93f,1f,.70f,.70f,.40f,reflection*.7f,if(pressed).60f else 0f,tint))material(c,route,bg,vis,intensity,pressed)
+            val x=route.centerX();val y=route.centerY();val rr=route.height()*.23f
+            paint.shader=null;paint.style=Paint.Style.FILL;paint.color=color(vis*(if(pressed)65f else 32f),255,255,255);c.drawCircle(x,y,rr,paint)
+            // Clean concentric audio-output glyph, with a solid centered AirPlay-style wedge.
+            paint.color=white;paint.style=Paint.Style.STROKE;paint.strokeCap=Paint.Cap.ROUND;paint.strokeWidth=1.9f*u
+            c.drawArc(x-10.5f*u,y-11f*u,x+10.5f*u,y+10f*u,132f,276f,false,paint)
+            c.drawArc(x-6.4f*u,y-7f*u,x+6.4f*u,y+5.8f*u,132f,276f,false,paint)
+            paint.style=Paint.Style.FILL;path.reset();path.moveTo(x,y+.4f*u);path.lineTo(x-5.7f*u,y+9.3f*u);path.lineTo(x+5.7f*u,y+9.3f*u);path.close();c.drawPath(path,paint)
         }
         return geo
     }

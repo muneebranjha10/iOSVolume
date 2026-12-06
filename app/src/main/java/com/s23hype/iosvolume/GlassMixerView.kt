@@ -192,7 +192,7 @@ internal class GlassMixerView(
         val inCall=VolumeRoute.isCall(streams[0]) || mode==AudioManager.MODE_IN_CALL || mode==AudioManager.MODE_IN_COMMUNICATION
         val was=callPairVisible
         val next=if(VolumeRoute.isCall(streams[0]))AudioManager.STREAM_MUSIC else AudioManager.STREAM_VOICE_CALL
-        val max=if(allowMediaDuringCalls && inCall)volumeAccess.range(next).maxelse 0
+        val max=if(allowMediaDuringCalls && inCall)volumeAccess.range(next).max else 0
         callPairVisible=allowMediaDuringCalls && inCall && max>0
         val changed=was!=callPairVisible || (callPairVisible && streams[5]!=next)
         if(changed){

@@ -186,3 +186,14 @@ for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(
     assert center+333*u/2+14*u+96*u<=sw
     assert 96*u<=sh
 print('PASS: centered reference track and output circle fit representative landscape screens')
+
+# Verify the supplied GlassBoard shader is actually used for each landscape surface.
+board=(src / 'GlassBoardPillOptics.kt').read_text()
+land=(src / 'LandscapeGlassRenderer.kt').read_text()
+assert 'PILL_LIQUID_GLASS_AGSL' in board and 'domeSlope' in board and 'lensArc' in board and 'uMorphEnergy' in board
+for name in ['glassTrack','glassFill','glassRoute']:
+    assert name+'.draw(' in land
+assert 'landscapeBlur.createFastSoftBackdrop' in module
+assert 'maxelse' not in mixer
+assert 'landscapeShowSpeaker' in land and 'landscapeShowNumber' in land
+print('PASS: GlassBoard optical shader and independent landscape controls')
