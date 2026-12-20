@@ -2,7 +2,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "com.s23hype.iosvolume"
     compileSdk { version = release(36) }
-    defaultConfig { applicationId = "com.s23hype.iosvolume"; minSdk = 35; targetSdk = 36; versionCode = 112; versionName = "1.4.2-beta" }
+    defaultConfig { applicationId = "com.s23hype.iosvolume"; minSdk = 35; targetSdk = 36; versionCode = 113; versionName = "1.4.3-beta" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildTypes { debug { isMinifyEnabled = false } }
 }

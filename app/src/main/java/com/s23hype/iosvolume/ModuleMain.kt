@@ -1553,7 +1553,9 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         if(lockTransition()){dialog.dismiss();return}
         val visible = Rect()
         if (!dialog.isShowing || !mediaOnly() || !v.isShown || !v.getGlobalVisibleRect(visible) || root.alpha < .12f)return
-        if(!installedLocked && settings.exactLandscapeMode){
+        // Scalable bars may be smaller than the legacy density floors.
+        // Confirm their real slot before committing the custom window.
+        if(!installedLocked && (settings.exactLandscapeMode || settings.defaultPortrait)){
             val expected=planned(true)
             if(visible.width()<expected.width()*.90f || visible.height()<expected.height()*.90f)return
         }else if(!installedLocked && ((if(settings.horizontalBar)visible.width()<px(180f) || visible.height()<px(72f) else visible.width()<px(65f) || visible.height()<px(190f))

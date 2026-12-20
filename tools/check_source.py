@@ -221,7 +221,7 @@ assert 'landscapeDecorationsV4' in s
 assert 'Clean style' not in activity and 'Photo style' not in activity
 assert 'capWeight' in board and 'uLensMode' in board and 'uFlow' in board
 assert 'lensMode=1f,flow=flow' in land and 'holdTarget=1f;hasDragged=false' in capsule
-assert 'if(!installedLocked && settings.exactLandscapeMode)' in module
+assert 'if(!installedLocked && (settings.exactLandscapeMode || settings.defaultPortrait))' in module
 print('PASS: compact HUD migration, actual moving-lens sampling and compact handoff')
 
 full=(src/'LandscapeFullGlass.kt').read_text()
@@ -387,7 +387,19 @@ print('PASS: portrait glass bindings, release behavior and 60/90/120 Hz spring s
 
 # The shared landscape preference and new portrait default are independent.
 assert 'val portraitReference:Boolean=false' in fields
-assert 'val portraitScale:Int=100' in fields
+assert 'val portraitScale:Int=PanelSize.DEFAULT' in fields
+assert 'const val MIN=30' in s and 'const val DEFAULT=55' in s and 'const val MAX=115' in s
+assert 'PanelSize.bound(p.getInt("portraitScale",PanelSize.DEFAULT))' in s
+assert 'PanelSize.bound(it.getInt(80)) else PanelSize.DEFAULT' in s
+assert 'if(saved==100)PanelSize.DEFAULT else PanelSize.bound(saved)' in s
+assert 'listOf(PanelSize.MIN,40,PanelSize.DEFAULT)' in activity
+assert 'portraitScaleBar.progress=settings.portraitScale-PanelSize.MIN' in activity
+assert 'tuningSlider(PanelSize.MAX-PanelSize.MIN' in activity
+assert 'PanelSize.bound(percent)' in exact
+assert 'float3 color = float3(1.0);' in lens
+assert lens.index('if (filled < 1.0)') < lens.index('float bend = nativeGlassDisplacement(sd,')
+assert 'color = mix(body,float3(1.0),filled);' in lens and 'chroma*0.28' not in lens
+assert 'if(settings.beta4Glass)Color.WHITE else' in (src/'GlassMaterial.kt').read_text()
 assert 'defaultPortrait=portraitBarStyle==0' in s
 assert 'exactIosBar=portraitBarStyle in 1..2 && portraitReference' in s
 assert 'val shapedBar:Boolean get()=defaultPortrait || exactIosBar' in s
@@ -399,7 +411,7 @@ assert 'standardExactGroup->!editingExactLandscape() && (previewLandscape || set
 assert 'if(!p.getBoolean("portraitGlassV142",false))' in s
 assert 'keepFull=verticalGlass' in s and 'pressDepth=!verticalGlass' in s
 assert 'portraitScale=settings.portraitScale' in module
-assert 'settings.copy(portraitScale=it+55)' in activity
+assert 'settings.copy(portraitScale=it+PanelSize.MIN)' in activity
 assert 'ExactIosGeometry.videoUnit' in activity and 'ExactIosGeometry.videoUnit' in module
 assert 'val unit=portraitUnit(slotW,slotH)' in exact
 assert 'val mh=mixerHeight.coerceIn(sh,bounds.height())' in module
@@ -413,11 +425,14 @@ w0,h0=constant('NORMAL_WIDTH'),constant('NORMAL_LENGTH')
 sw0,sh0=constant('GLASS_SLOT_W'),constant('GLASS_SLOT_H')
 assert abs(fraction*1080 - (4.44*1920/1204)*w0)<0.1
 for w,h in [(945,1710),(1080,1920),(1080,2112),(1440,2600),(730,760),(412,600)]:
-    for size in (55,75,100,115):
+    for size in range(30,116):
         scale=min(w*fraction/w0*size/100,h/sh0)
         sw,sh=round(sw0*scale),round(sh0*scale)
         unit=min(sw/sw0,sh/sh0)
         assert sw<=w and sh<=h
+        if w==945 and size in (30,40,55):
+            expected={30:85.5,40:114,55:156.7}[size]
+            assert abs(w0*unit-expected)<1
         if w==945 and size==100:
             assert 284<=w0*unit<=286 and 882<=h0*unit<=890
             assert 354<=(w0+11.4)*unit<=357
@@ -429,4 +444,4 @@ for w,h in [(945,1710),(1080,1920),(1080,2112),(1440,2600),(730,760),(412,600)]:
                 cy=max(sh/2-pull*7.5*unit,length/2+19*unit)
                 assert cx-width/2>=0 and cx+width/2<=sw
                 assert cy-length/2>=18.5*unit and cy+length/2<=sh
-print('PASS: portrait defaults, video dimensions, title clearance, overpull, window and touch fit')
+print('PASS: solid white fill guard, 55% default, 30-115% selection, title and overpull fit')

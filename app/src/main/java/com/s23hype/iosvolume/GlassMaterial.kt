@@ -63,7 +63,7 @@ internal object GlassMaterial {
         }
     }
     fun hudFill(settings:VolumeSettings,opacity:Int,optical:Boolean):Int=
-        VolumePalette.alpha(settings.fillColor,(opacity.coerceIn(0,255)*(if(optical && settings.bodyRefraction && !settings.shapedBar).97f else 1f)).toInt())
+        if(settings.beta4Glass)Color.WHITE else VolumePalette.alpha(settings.fillColor,(opacity.coerceIn(0,255)*(if(optical && settings.bodyRefraction && !settings.shapedBar).97f else 1f)).toInt())
     fun track(c:Canvas,p:Paint,r:RectF,rad:Float,theme:Int,opacity:Int,density:Float){
         p.shader=null;p.style=Paint.Style.FILL
         p.color=Color.argb((opacity.coerceIn(0,255)*(if(theme==0).18f else if(theme==2).12f else .09f)).toInt(),245,248,255)

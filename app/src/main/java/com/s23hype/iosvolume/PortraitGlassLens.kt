@@ -179,42 +179,46 @@ half4 main(float2 xy) {
     float2 pos = xy - origin;
     float3 field = glassField(pos, 0.0);
     float sd = field.x;
-    float coverage = clamp(0.5 - sd, 0.0, 1.0) * opacity;
-    if (coverage <= 0.0) return half4(0.0);
-    float2 n = field.yz;
-    float r = size.x * 0.5;
-    float depth = max(-sd, 0.0);
-    float px = max(0.7, size.x / 110.0);
-    float bend = nativeGlassDisplacement(sd, 1.0 / max(0.85*r, 0.1), -1.10*r*amount);
-    float2 uv = xy + n * bend;
-    float dispersion = min(1.25*px, abs(bend)*0.014);
-    float3 scene;
-    if (economy > 0.5 || dispersion < 0.085)
-        scene = float3(nativeGlassSample(uv, 0.0).rgb);
-    else
-        scene = float3(nativeGlassAberrate(uv, n*dispersion, 0.0).rgb);
-
-    // A small cross filter is enough to tame jaggies in a folded letter.
-    // Keep the zero-strength and efficient paths to one backdrop read.
-    if (economy < 0.5 && amount > 0.0) {
-        float2 a = float2(0.82*px, 0.0);
-        float3 neighbors = float3(nativeGlassSample(uv+a,0.0).rgb + nativeGlassSample(uv-a,0.0).rgb
-            + nativeGlassSample(uv+a.yx,0.0).rgb + nativeGlassSample(uv-a.yx,0.0).rgb);
-        scene = scene * 0.32 + neighbors * 0.17;
-    }
-    // Keep text and small details legible through the body. Roll off the
-    // brightest part of the backdrop and lift near-black backgrounds.
-    float lum = dot(scene, float3(0.2126,0.7152,0.0722));
-    float3 chroma = scene - lum;
-    float mid = 1.0 - easeRange(0.04,0.42,abs(lum - 0.49));
-    float3 body = 0.211 + 0.32*lum + chroma*(0.61 + 0.455*mid);
-    body = body*(1.0-0.125*held);
+    float edgeCoverage = clamp(0.5 - sd, 0.0, 1.0);
+    if (edgeCoverage <= 0.0 || opacity <= 0.0) return half4(0.0);
     float waterline = (1.0-level)*size.y;
     float filled = level <= 0.0 ? 0.0 : (level >= 1.0 ? 1.0 :
-        easeRange(-0.55,0.55,pos.y-waterline));
-    // Mostly opaque, with just the low-contrast local hue coming through.
-    float3 milk = 0.949 + (lum-0.55)*0.046 + chroma*0.28;
-    float3 color = mix(body, milk, filled);
+        easeRange(-1.0,0.0,pos.y-waterline));
+    // The white level is an opaque foreground. Neither its color nor its
+    // opacity should sample the scene, even over saturated launcher icons.
+    float coverage = edgeCoverage * mix(opacity,1.0,filled);
+    float2 n = field.yz;
+    float depth = max(-sd, 0.0);
+    float px = max(0.7, size.x / 110.0);
+    float3 color = float3(1.0);
+    if (filled < 1.0) {
+        float r = size.x * 0.5;
+        float bend = nativeGlassDisplacement(sd, 1.0 / max(0.85*r, 0.1), -1.10*r*amount);
+        float2 uv = xy + n * bend;
+        float dispersion = min(1.25*px, abs(bend)*0.014);
+        float3 scene;
+        if (economy > 0.5 || dispersion < 0.085)
+            scene = float3(nativeGlassSample(uv, 0.0).rgb);
+        else
+            scene = float3(nativeGlassAberrate(uv, n*dispersion, 0.0).rgb);
+
+        // A small cross filter is enough to tame jaggies in a folded letter.
+        // Keep the zero-strength and efficient paths to one backdrop read.
+        if (economy < 0.5 && amount > 0.0) {
+            float2 a = float2(0.82*px, 0.0);
+            float3 neighbors = float3(nativeGlassSample(uv+a,0.0).rgb + nativeGlassSample(uv-a,0.0).rgb
+                + nativeGlassSample(uv+a.yx,0.0).rgb + nativeGlassSample(uv-a.yx,0.0).rgb);
+            scene = scene * 0.32 + neighbors * 0.17;
+        }
+        // Keep text and small details legible through the body. Roll off the
+        // brightest part of the backdrop and lift near-black backgrounds.
+        float lum = dot(scene, float3(0.2126,0.7152,0.0722));
+        float3 chroma = scene - lum;
+        float mid = 1.0 - easeRange(0.04,0.42,abs(lum - 0.49));
+        float3 body = 0.211 + 0.32*lum + chroma*(0.61 + 0.455*mid);
+        body = body*(1.0-0.125*held);
+        color = mix(body,float3(1.0),filled);
+    }
 
     float cap = max(-n.y,0.0);
     float base = max(n.y,0.0);

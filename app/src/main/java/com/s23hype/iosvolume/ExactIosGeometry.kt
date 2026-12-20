@@ -27,7 +27,7 @@ internal object ExactIosGeometry {
     const val GLASS_SLOT_W=76f
     const val GLASS_SLOT_H=212f
     fun videoUnit(w:Float,h:Float,percent:Int):Float{
-        val desired=w*VIDEO_WIDTH_FRACTION/NORMAL_WIDTH*(percent.coerceIn(55,115)*.01f)
+        val desired=w*VIDEO_WIDTH_FRACTION/NORMAL_WIDTH*(PanelSize.bound(percent)*.01f)
         return min(desired,h/GLASS_SLOT_H).coerceAtLeast(.001f)
     }
     fun portraitUnit(w:Float,h:Float)=min(w/GLASS_SLOT_W,h/GLASS_SLOT_H).coerceAtLeast(.001f)

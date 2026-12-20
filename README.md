@@ -1,9 +1,9 @@
-# iOSVolume — 1.4.2-beta
+# iOSVolume — 1.4.3-beta
 
 ### Blue Glass on portrait displays
-The portrait **Default capsule** now uses the Blue Glass simulation proportions, independently of Exact iOS Bar. Press a volume key to show it. At 100% its width is about 30.2% of the usable display width, increasing to about 37.6% during a drag. A small screen can constrain the height. **Layout & motion → Portrait → Volume preview → Panel size** adjusts both dimensions from 55% to 115% of that reference. Repeated volume keys keep the wide form. Drag past an endpoint to stretch the lens, then release to settle. Long press without moving for the mixer.
+The portrait **Default capsule** now uses the Blue Glass simulation proportions, independently of Exact iOS Bar. Press a volume key to show it. The default panel size is 55%, about 16.6% of the usable display width at rest. In **Layout & motion → Portrait → Volume preview → Panel size**, tap 30%, 40% or 55%, or use the slider for 30–115% in 1% steps. Only the clear chamber refracts the backdrop. The white level is opaque. Repeated volume keys keep the wide form. Drag past an endpoint to stretch the lens, then release to settle. Long press without moving for the mixer.
 
-On first load after an upgrade the module selects the vertical Liquid Glass profile, sets refraction to 100%, disables glass compatibility mode, and clears conflicting portrait Island, edge press and efficiency flags. Subsequent choices are retained. The landscape profile has separate controls. Choose **Custom** under **Portrait volume style** to return to the original customizable look. Keyguard still uses the original secure window without screen sampling.
+When migrating from before 1.4.2 the module selects the vertical Liquid Glass profile, sets refraction to 100%, disables glass compatibility mode, and clears conflicting portrait Island, edge press and efficiency flags. Subsequent choices are retained. The landscape profile has separate controls. Upgrading from 1.4.2 changes its old 100% default to 55% once and preserves other sizes. Choose **Custom** under **Portrait volume style** to return to the original customizable look. Keyguard still uses the original secure window without screen sampling.
 
 The shader uses the actual backdrop. The blue artwork and simulated gesture track in the video are demonstration material only. The axes of the panel, glyph and lens use one fitted coordinate system. Device behavior still needs verification on Samsung firmware.
 

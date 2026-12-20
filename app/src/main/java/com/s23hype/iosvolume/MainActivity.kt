@@ -145,6 +145,7 @@ class MainActivity : Activity() {
     private val landscapeOptionLabels=ArrayList<TextView>()
     private lateinit var portraitScaleLabel:TextView
     private lateinit var portraitScaleBar:SeekBar
+    private lateinit var portraitSizePresets:LinearLayout
     private lateinit var exactMaterialChoice:GlassChoice
     private lateinit var bodyRefractionSwitch:Switch
     private lateinit var fluidMotionSwitch:Switch
@@ -213,7 +214,14 @@ class MainActivity : Activity() {
         portraitScaleLabel.visibility=if(showSize)View.VISIBLE else View.GONE
         portraitScaleBar.visibility=portraitScaleLabel.visibility
         portraitScaleLabel.text="Panel size · ${settings.portraitScale}%"
-        portraitScaleBar.progress=settings.portraitScale-55
+        portraitScaleBar.progress=settings.portraitScale-PanelSize.MIN
+        portraitSizePresets.visibility=portraitScaleLabel.visibility
+        for(i in 0 until portraitSizePresets.childCount){
+            val chip=portraitSizePresets.getChildAt(i) as Button
+            val active=chip.tag==settings.portraitScale
+            chip.isSelected=active
+            chip.setTextColor(if(active)0xff89dcff.toInt() else Color.WHITE)
+        }
         val special=previewConfig.horizontalBar
         previewOrientation.select(if(previewLandscape)1 else 0,animate)
         // The active row always provides physical left/right positioning.
@@ -573,7 +581,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.4.2-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.4.3-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -668,9 +676,19 @@ class MainActivity : Activity() {
         }
         position.addView(preview,LinearLayout.LayoutParams(-1,dp(238)))
         portraitScaleLabel=text("Panel size",13f,0xffc7d1df.toInt())
-        portraitScaleBar=tuningSlider(60,"Portrait panel size"){update(settings.copy(portraitScale=it+55),false)}
+        portraitScaleBar=tuningSlider(PanelSize.MAX-PanelSize.MIN,"Portrait panel size"){
+            update(settings.copy(portraitScale=it+PanelSize.MIN),false)
+        }
+        portraitSizePresets=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf(PanelSize.MIN,40,PanelSize.DEFAULT).forEachIndexed{i,percent->
+            val preset=action("$percent%"){update(settings.copy(portraitScale=percent),false)}
+            preset.tag=percent
+            preset.setPadding(dp(3),0,dp(3),0)
+            portraitSizePresets.addView(preset,LinearLayout.LayoutParams(0,dp(48),1f).apply{if(i>0)marginStart=dp(6)})
+        }
         position.addView(portraitScaleLabel,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         position.addView(portraitScaleBar,LinearLayout.LayoutParams(-1,dp(44)))
+        position.addView(portraitSizePresets,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
         val demo=action("Play animation"){preview.playDemo()}
         position.addView(demo,LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)})
         side=GlassChoice(this,listOf("Left","Right")){if(!updating)update(settings.copy(right=it==1))}
@@ -901,7 +919,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.4.2-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.4.3-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
