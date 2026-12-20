@@ -1,11 +1,11 @@
-# iOSVolume — 1.4.0-beta
+# iOSVolume — 1.4.1-beta
 
-### Vertical Liquid Glass test
-In **Layout & motion**, choose the vertical portrait bar, enable **Exact iOS Bar** and select **Liquid Glass**. Turn off Dynamic Island for this orientation. Start at 100% refraction with compatibility mode off. Saved appearance settings are preserved.
+### Blue Glass on portrait displays
+The portrait panel now defaults to the Blue Glass simulation proportions. At 100% its width is about 30.2% of the usable display width, increasing to about 37.6% during a drag. A small screen can constrain the height. **Layout & motion → Portrait → Volume preview → Panel size** adjusts both dimensions from 55% to 115% of that reference. Repeated volume keys keep the wide form. Drag past an endpoint to stretch the lens, then release to settle. Long press without moving for the mixer.
 
-This profile uses the Glasmio 0.1.7 continuous corner field, lens displacement and spectral sampling on the existing sharp SystemUI backdrop. The fill has a flat boundary, with the speaker changing contrast as it crosses. Drag the wide bar, pull past either limit, and release to return to the wide state. Repeated hardware keys still select the thin rail. Holding without dragging retains the mixer shortcut. The in-app preview uses a local backdrop.
+On first load after an upgrade the module selects the vertical Liquid Glass profile, sets refraction to 100%, disables glass compatibility mode, and clears conflicting portrait Island, edge press and efficiency flags. Subsequent choices are retained. The landscape profile has separate controls. For the original customizable look turn off **Exact iOS Bar** in portrait. Keyguard still uses the original secure window without screen sampling.
 
-The reference is the right side of the supplied Beta 4 comparison. Dimensions and spring timing are estimates from a cropped recording. Device rendering, capture latency and absolute scale still need comparison on a phone. Software rendering, unavailable frames and incompatible GPUs use the existing fallback. Lock-screen capture stays off. No new hooks, permissions or preference fields.
+The shader uses the actual backdrop. The blue artwork and simulated gesture track in the video are demonstration material only. The axes of the panel, glyph and lens use one fitted coordinate system. Device behavior still needs verification on Samsung firmware.
 
 Glasmio shader portions © 2026 NEORUAA, Apache-2.0. See the notice and license in app/src/main/assets/licenses.
 

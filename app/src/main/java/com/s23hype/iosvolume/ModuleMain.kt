@@ -554,6 +554,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 val rawProfile=if(installed){
                     val islandBit=settings.portraitExtras and HudExtras.ISLAND
                     sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode,
+                        portraitReference=settings.portraitReference,portraitMaterial=settings.portraitMaterial,
+                        portraitBarStyle=settings.portraitBarStyle,portraitScale=settings.portraitScale,
                         portraitExtras=(sessionPreferences.portraitExtras and HudExtras.ISLAND.inv()) or islandBit,
                         landscapeExtras=(sessionPreferences.landscapeExtras and HudExtras.ISLAND.inv()) or islandBit)
                 }else sessionPreferences
@@ -716,7 +718,15 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                                 if(mixer!=null)touch.set(0,0,root.width,root.height)
                                 else {
                                     val v=capsule
-                                    if(v!=null)touch.set(v.left,v.top,v.right,v.bottom) else touch.setEmpty()
+                                    if(v==null)touch.setEmpty()
+                                    else if(settings.beta4Glass && v.width>0 && v.height>0){
+                                        // A down starts on the resting capsule. Android keeps sending
+                                        // that stream through expansion and beyond the endpoints.
+                                        val box=v.restingShape(0f,v.width,v.height)
+                                        val pad=px(5f)
+                                        touch.set(v.left+box.left.toInt()-pad,v.top+box.top.toInt()-pad,
+                                            v.left+box.right.toInt()+pad,v.top+box.bottom.toInt()+pad)
+                                    }else touch.set(v.left,v.top,v.right,v.bottom)
                                 }
                             }catch(e:Throwable){
                                 Log.w("iOSVolume","Touchable region failed; closing custom surface",e)
@@ -1261,8 +1271,16 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val top=if(small)slotTop else (slotTop+(sh-mh)/2).coerceIn(bounds.top,bounds.bottom-mh)
             return Rect(left,top,left+w,top+h)
         }
-        val sw=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else 100f).coerceAtMost(bounds.width())
-        val sh=px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else 230f).coerceAtMost(bounds.height())
+        // Scale the view, hit testing and capture together. A view transform
+        // alone would sample the wrong screen coordinates. Keep keyguard's
+        // existing window fit and the independent landscape configuration.
+        val video=settings.beta4Glass && bounds.height()>bounds.width() && !installedLocked && !locked()
+        val u=if(video)ExactIosGeometry.videoUnit(bounds.width().toFloat(),
+            (bounds.height()-px(60f)).coerceAtLeast(bounds.height()*3/4).toFloat(),settings.portraitScale) else 0f
+        val sw=if(video)(u*ExactIosGeometry.GLASS_SLOT_W+.5f).toInt().coerceIn(1,bounds.width())
+            else px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else 100f).coerceAtMost(bounds.width())
+        val sh=if(video)(u*ExactIosGeometry.GLASS_SLOT_H+.5f).toInt().coerceIn(1,bounds.height())
+            else px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else 230f).coerceAtMost(bounds.height())
         val minY = px(36f).coerceAtMost((bounds.height()-sh).coerceAtLeast(0))
         val maxY = (bounds.height()-sh-px(24f)).coerceAtLeast(minY)
         val top = bounds.top + (minY+(maxY-minY)*settings.height).toInt()
@@ -1270,7 +1288,11 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         if(forceCapsule || (!stableSurface && (mixer==null || restoringCapsule))) return Rect(left, top, left+sw, top+sh)
         val landscape=bounds.width()>bounds.height()
         val mw=if(landscape)px(340f).coerceAtMost(bounds.width())else (bounds.width()*.76f).toInt().coerceAtLeast(px(245f)).coerceAtMost(bounds.width())
-        val mh=if(landscape)(bounds.height()-px(12f)).coerceIn(sh.coerceAtMost(bounds.height()),px(350f).coerceAtMost(bounds.height()))else (bounds.height()*.38f).toInt().coerceIn(px(280f).coerceAtMost(bounds.height()),px(350f).coerceAtMost(bounds.height()))
+        // A tall capsule can exceed the old mixer window. The outer bounds
+        // must always contain the slot, including at the first and last Y.
+        val mixerHeight=if(landscape)minOf(bounds.height()-px(12f),px(350f))
+            else (bounds.height()*.38f).toInt().coerceIn(px(280f),px(350f))
+        val mh=mixerHeight.coerceIn(sh,bounds.height())
         val mx=if(settings.right) bounds.right-mw else bounds.left
         val my=(top-px(24f)).coerceIn(maxOf(bounds.top,top+sh-mh),minOf(top,(bounds.bottom-mh).coerceAtLeast(bounds.top)))
         return Rect(mx,my,mx+mw,my+mh)
@@ -1325,7 +1347,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                 if(appearance.bodyRefraction && !forMixer)8f+8f*strength
                 else 4f+(if(appearance.glassStrength==1)39f else 25f)*strength
             }else 0f
-            val margin=px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin,if(landscapeHud)76f*maxOf(1f,appearance.landscapeRefraction/100f*appearance.landscapeDepth/100f).coerceAtMost(1.7f) else 0f))
+            // The portrait field samples inward. Its slot already includes
+            // the maximum stretch, hold and spectral sampling margins.
+            val clearPortrait=appearance.beta4Glass && !forMixer && !needsBlur
+            val margin=if(clearPortrait)0 else px(maxOf(baseMargin,if(needsBlur)blurDp*2f else 0f,opticalMargin,if(landscapeHud)76f*maxOf(1f,appearance.landscapeRefraction/100f*appearance.landscapeDepth/100f).coerceAtMost(1.7f) else 0f))
             r.inset(-margin, -margin); if (!r.intersect(bounds)) { retry(); return }
             val display = root.display?.displayId ?: 0
             pending = true; val id = ++serial
@@ -1334,7 +1359,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val wanted=if(landscapeHud)1f else if(sharp)1f else if(exactBlur).60f else if(optical)captureScale.coerceAtLeast(.35f)else .30f
             // Bounded ROI budget: avoid low-resolution capture for the small
             // HUD, without allocating unrestricted full-display buffers.
-            val pixelLimit=if(landscapeHud && appearance.extra(HudExtras.ECO))600_000.0 else if(landscapeHud)900_000.0 else if(sharp){if(forMixer)720_000.0 else 600_000.0}
+            val pixelLimit=if(landscapeHud && appearance.extra(HudExtras.ECO))600_000.0 else if(landscapeHud)900_000.0 else if(sharp){if(forMixer)720_000.0 else if(clearPortrait && !appearance.extra(HudExtras.ECO))900_000.0 else 600_000.0}
                 else if(optical){if(forMixer)360_000.0 else 125_000.0}else if(exactBlur)420_000.0 else 160_000.0
             val scale=wanted.coerceAtMost(kotlin.math.sqrt(pixelLimit/(r.width().toDouble()*r.height())).toFloat()).coerceIn(.20f,1f)
             actualCaptureScale=scale;capturePixels=(r.width()*scale).toLong()*(r.height()*scale).toLong()

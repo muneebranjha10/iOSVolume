@@ -163,9 +163,14 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val reveal=if(beta4)exactHeld.coerceIn(0f,1f) else 1f
         val alpha=(vis*reveal*((expansion-.50f)/.50f).coerceIn(0f,1f)*255f).toInt()
         if(alpha<1)return
-        val unit=if(beta4)ExactIosGeometry.portraitUnit(d,width.toFloat(),height.toFloat()) else d
+        val unit=if(beta4)ExactIosGeometry.portraitUnit(width.toFloat(),height.toFloat()) else d
         titlePaint.textSize=unit*(if(beta4)13f else if(palette.exactIosBar)12f else 11f)
-        val half=(titlePaint.measureText(volumeTitle)*.5f+dp(5f)).coerceAtMost(width*.5f)
+        if(beta4){
+            val room=(width-2f*unit).coerceAtLeast(1f)
+            val measured=titlePaint.measureText(volumeTitle)
+            if(measured>room)titlePaint.textSize*=room/measured
+        }
+        val half=(titlePaint.measureText(volumeTitle)*.5f+unit).coerceAtMost(width*.5f)
         val x=shape.centerX().coerceIn(half,width-half)
         val h=unit*(if(beta4)15f else if(palette.exactIosBar)17f else 18f)
         val gap=unit*(if(beta4)3.5f else if(palette.exactIosBar)5f else 4f)
@@ -306,7 +311,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(horizontalBar!=settings.horizontalBar){
             horizontalBar=settings.horizontalBar;cancelGesture();compactMode=false;expandTarget=1f;expanded=1f;shapeVelocity=0f;start()
         }
-        if(settings.keepFull){temporaryExpansion=false}
+        if(settings.keepFull && !settings.beta4Glass){temporaryExpansion=false}
         if(settings.keepFull && compactMode){compactMode=false;expandTarget=1f;removeCallbacks(compact);removeCallbacks(expandThin);start()}
         if(palette.holdExpand && !settings.holdExpand && compactTouch && dragging){
             removeCallbacks(expandThin);temporaryExpansion=false;compactMode=false;expandTarget=1f;titleVisible=true;start()
@@ -337,7 +342,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     // Settings-only sandbox calls this; no audio or SystemUI action.
     fun previewExpansion(full:Boolean){
         if(showTarget==0f)reopen()
-        if(!full && palette.keepFull)return
+        if(!full && palette.keepFull && !palette.beta4Glass)return
+        if(palette.beta4Glass){temporaryExpansion=full;compactMode=false;expandTarget=1f;start();return}
         compactMode=!full;expandTarget=if(full)1f else 0f
         if(palette.exactIosBar)temporaryExpansion=full
         titleVisible=full;start()
@@ -346,7 +352,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     fun restingShape(value:Float, windowWidth:Int, windowHeight:Int=height):RectF {
         if(palette.extra(HudExtras.ISLAND))return RectF().also{island.shape(it,RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),d,1f)}
         if(palette.exactLandscapeMode)return LandscapeGlassGeometry.layout(RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),1f,palette.landscapeShowRouteButton,palette.landscapeShowLabel,value,anchorX=horizontalAnchor,anchorY=horizontalVerticalAnchor,compact=palette.compactSize).track
-        if(palette.exactIosBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),dp(if(horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f,palette.beta4Glass)}
+        if(palette.exactIosBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),windowHeight.toFloat(),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f,palette.beta4Glass)}
         if(horizontalBar && palette.portraitLandscape)return RectF().also{ClassicLandscapeGeometry.shape(it,d,dp(100f),value,1f,1f,0f,0f,horizontalVerticalAnchor,palette.compactSize)}
         if(horizontalBar){val w=dp(if(palette.compactSize)156f else 170f);val h=dp(if(palette.compactSize)52f else 58f);val cx=windowWidth/2f;val cy=ClassicLandscapeGeometry.edgeCenter(dp(80f),h,1f,horizontalVerticalAnchor,d);return RectF(cx-w/2f,cy-h/2f,cx+w/2f,cy+h/2f)}
         val w=dp(if(palette.compactSize)52f else 58f)
@@ -398,7 +404,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         target = next; showTarget = 1f
         
         expandTarget = if (compactMode) 0f else 1f
-        val amount = if ((next >= .999f && delta > 0f) || (next <= .001f && delta < 0f)) .96f else (.43f + abs(delta)*1.5f).coerceAtMost(.80f)
+        // Avoid deforming the entire lens for each ordinary audio step.
+        val amount = if (palette.beta4Glass && next in .001f.. .999f) 0f else if ((next >= .999f && delta > 0f) || (next <= .001f && delta < 0f)) .96f else (.43f + abs(delta)*1.5f).coerceAtMost(.80f)
         stretchTarget = if (delta > 0f) amount else -amount
         stretchUntil = SystemClock.uptimeMillis() + 145L
         start()
@@ -731,7 +738,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                     if(hasDragged) {
                         // Use the fitted travel, independent of the current spring pose.
                         val travel=if(palette.beta4Glass)
-                            ExactIosGeometry.HELD_LENGTH*ExactIosGeometry.portraitUnit(d,width.toFloat(),height.toFloat())
+                            ExactIosGeometry.HELD_LENGTH*ExactIosGeometry.portraitUnit(width.toFloat(),height.toFloat())
                         else dp(if(palette.compactSize)156f else 170f)
                         val raw=downLevel+if(horizontalBar)(e.x-downX)/travel else (downY-e.y)/travel
                         val next=raw.coerceIn(0f,1f)

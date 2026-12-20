@@ -381,3 +381,42 @@ for hz in (60, 90, 120):
                 assert -.05 < x < 1.05
             assert abs(x-goal)<.01, (hz,spring,x)
 print('PASS: portrait glass bindings, release behavior and 60/90/120 Hz spring simulation')
+
+# The shared landscape preference and new portrait default are independent.
+assert 'val portraitReference:Boolean=true' in fields
+assert 'val portraitScale:Int=100' in fields
+assert 'exactIosBar=portraitReference,exactMaterial=portraitMaterial' in s
+assert 'if(!p.getBoolean("portraitGlassV141",false))' in s
+assert 'keepFull=verticalGlass' in s and 'pressDepth=!verticalGlass' in s
+assert 'portraitScale=settings.portraitScale' in module
+assert 'settings.copy(portraitScale=it+55)' in activity
+assert 'ExactIosGeometry.videoUnit' in activity and 'ExactIosGeometry.videoUnit' in module
+assert 'val unit=portraitUnit(slotW,slotH)' in exact
+assert 'val mh=mixerHeight.coerceIn(sh,bounds.height())' in module
+assert 'val box=v.restingShape(0f,v.width,v.height)' in module
+assert 'val margin=if(clearPortrait)0' in module
+assert 'cfg.refractionPercent.coerceIn(0,200)*.01f' in lens
+def constant(name):
+    return float(re.search('const val '+name+r'=([0-9.]+)f',exact).group(1))
+fraction=constant('VIDEO_WIDTH_FRACTION')
+w0,h0=constant('NORMAL_WIDTH'),constant('NORMAL_LENGTH')
+sw0,sh0=constant('GLASS_SLOT_W'),constant('GLASS_SLOT_H')
+assert abs(fraction*1080 - (4.44*1920/1204)*w0)<0.1
+for w,h in [(945,1710),(1080,1920),(1080,2112),(1440,2600),(730,760),(412,600)]:
+    for size in (55,75,100,115):
+        scale=min(w*fraction/w0*size/100,h/sh0)
+        sw,sh=round(sw0*scale),round(sh0*scale)
+        unit=min(sw/sw0,sh/sh0)
+        assert sw<=w and sh<=h
+        if w==945 and size==100:
+            assert 284<=w0*unit<=286 and 882<=h0*unit<=890
+            assert 354<=(w0+11.4)*unit<=357
+        for hold in (0,.5,1,1.05):
+            for pull in (-1,-.5,0,.5,1):
+                width=(w0+11.4*hold-abs(pull)*3.8)*unit
+                length=(h0+24*hold+abs(pull)*11.5)*unit
+                cx=(32+9.7*hold)*unit
+                cy=max(sh/2-pull*7.5*unit,length/2+19*unit)
+                assert cx-width/2>=0 and cx+width/2<=sw
+                assert cy-length/2>=18.5*unit and cy+length/2<=sh
+print('PASS: portrait defaults, video dimensions, title clearance, overpull, window and touch fit')
