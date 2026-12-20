@@ -1259,7 +1259,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
         if(settings.horizontalBar){
             val referenceSlot=if(settings.exactLandscapeMode)LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)else null
-            val sw=referenceSlot?.width() ?: px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=referenceSlot?.height() ?: px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
+            val sw=referenceSlot?.width() ?: px(if(settings.shapedBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=referenceSlot?.height() ?: px(if(settings.shapedBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
             val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
             val x=settings.landscapePositionX;val y=settings.landscapeY
             val slotLeft=bounds.left+((bounds.width()-sw)*x).toInt()
@@ -1278,9 +1278,9 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         val u=if(video)ExactIosGeometry.videoUnit(bounds.width().toFloat(),
             (bounds.height()-px(60f)).coerceAtLeast(bounds.height()*3/4).toFloat(),settings.portraitScale) else 0f
         val sw=if(video)(u*ExactIosGeometry.GLASS_SLOT_W+.5f).toInt().coerceIn(1,bounds.width())
-            else px(if(settings.exactIosBar)ExactIosGeometry.SLOT_SHORT else 100f).coerceAtMost(bounds.width())
+            else px(if(settings.shapedBar)ExactIosGeometry.SLOT_SHORT else 100f).coerceAtMost(bounds.width())
         val sh=if(video)(u*ExactIosGeometry.GLASS_SLOT_H+.5f).toInt().coerceIn(1,bounds.height())
-            else px(if(settings.exactIosBar)ExactIosGeometry.SLOT_LONG else 230f).coerceAtMost(bounds.height())
+            else px(if(settings.shapedBar)ExactIosGeometry.SLOT_LONG else 230f).coerceAtMost(bounds.height())
         val minY = px(36f).coerceAtMost((bounds.height()-sh).coerceAtLeast(0))
         val maxY = (bounds.height()-sh-px(24f)).coerceAtLeast(minY)
         val top = bounds.top + (minY+(maxY-minY)*settings.height).toInt()

@@ -164,7 +164,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val alpha=(vis*reveal*((expansion-.50f)/.50f).coerceIn(0f,1f)*255f).toInt()
         if(alpha<1)return
         val unit=if(beta4)ExactIosGeometry.portraitUnit(width.toFloat(),height.toFloat()) else d
-        titlePaint.textSize=unit*(if(beta4)13f else if(palette.exactIosBar)12f else 11f)
+        titlePaint.textSize=unit*(if(beta4)13f else if(palette.shapedBar)12f else 11f)
         if(beta4){
             val room=(width-2f*unit).coerceAtLeast(1f)
             val measured=titlePaint.measureText(volumeTitle)
@@ -172,8 +172,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
         val half=(titlePaint.measureText(volumeTitle)*.5f+unit).coerceAtMost(width*.5f)
         val x=shape.centerX().coerceIn(half,width-half)
-        val h=unit*(if(beta4)15f else if(palette.exactIosBar)17f else 18f)
-        val gap=unit*(if(beta4)3.5f else if(palette.exactIosBar)5f else 4f)
+        val h=unit*(if(beta4)15f else if(palette.shapedBar)17f else 18f)
+        val gap=unit*(if(beta4)3.5f else if(palette.shapedBar)5f else 4f)
         val y=when{
             shape.top>=h+gap->shape.top-h-gap
             shape.bottom+gap+h<=height->shape.bottom+gap
@@ -345,14 +345,14 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(!full && palette.keepFull && !palette.beta4Glass)return
         if(palette.beta4Glass){temporaryExpansion=full;compactMode=false;expandTarget=1f;start();return}
         compactMode=!full;expandTarget=if(full)1f else 0f
-        if(palette.exactIosBar)temporaryExpansion=full
+        if(palette.shapedBar)temporaryExpansion=full
         titleVisible=full;start()
     }
     fun currentShape():RectF = RectF(shape)
     fun restingShape(value:Float, windowWidth:Int, windowHeight:Int=height):RectF {
         if(palette.extra(HudExtras.ISLAND))return RectF().also{island.shape(it,RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),d,1f)}
         if(palette.exactLandscapeMode)return LandscapeGlassGeometry.layout(RectF(0f,0f,windowWidth.toFloat(),windowHeight.toFloat()),1f,palette.landscapeShowRouteButton,palette.landscapeShowLabel,value,anchorX=horizontalAnchor,anchorY=horizontalVerticalAnchor,compact=palette.compactSize).track
-        if(palette.exactIosBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),windowHeight.toFloat(),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f,palette.beta4Glass)}
+        if(palette.shapedBar)return RectF().also{ExactIosGeometry.shape(it,d,windowWidth.toFloat(),windowHeight.toFloat(),horizontalBar,rightSide,horizontalVerticalAnchor,1f,0f,1f,0f,palette.beta4Glass)}
         if(horizontalBar && palette.portraitLandscape)return RectF().also{ClassicLandscapeGeometry.shape(it,d,dp(100f),value,1f,1f,0f,0f,horizontalVerticalAnchor,palette.compactSize)}
         if(horizontalBar){val w=dp(if(palette.compactSize)156f else 170f);val h=dp(if(palette.compactSize)52f else 58f);val cx=windowWidth/2f;val cy=ClassicLandscapeGeometry.edgeCenter(dp(80f),h,1f,horizontalVerticalAnchor,d);return RectF(cx-w/2f,cy-h/2f,cx+w/2f,cy+h/2f)}
         val w=dp(if(palette.compactSize)52f else 58f)
@@ -450,22 +450,22 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val damp=palette.motionFactor(palette.springDamping)
             val beta4=palette.beta4Glass
             val wideTouch=beta4 && dragging && !compactTouch
-            val heldTarget=if(palette.exactIosBar && (temporaryExpansion || wideTouch))1f else 0f
+            val heldTarget=if(palette.shapedBar && (temporaryExpansion || wideTouch))1f else 0f
             val heldK=if(beta4)545f else 440f
             val heldD=if(beta4)36f else 37f
             val tracking=beta4 && dragging && hasDragged
             val stretchK=if(beta4)610f else if(palette.fluidMotion)270f else 330f
             val stretchD=if(beta4)37f else if(palette.fluidMotion)22f else 26f
             repeat(steps) {
-                val fillK=if(tracking)1850f else if(palette.extra(HudExtras.MUTE_MOTION) && target<=.001f)240f else if(palette.exactIosBar)460f else if(palette.fluidMotion)300f else 410f
-                val fillD=if(tracking)79f else if(palette.extra(HudExtras.MUTE_MOTION) && target<=.001f)30f else if(palette.exactIosBar)40f else if(palette.fluidMotion)29f else 35f
+                val fillK=if(tracking)1850f else if(palette.extra(HudExtras.MUTE_MOTION) && target<=.001f)240f else if(palette.shapedBar)460f else if(palette.fluidMotion)300f else 410f
+                val fillD=if(tracking)79f else if(palette.extra(HudExtras.MUTE_MOTION) && target<=.001f)30f else if(palette.shapedBar)40f else if(palette.fluidMotion)29f else 35f
                 velocity += ((target-level)*fillK*fillRate*fillRate - velocity*fillD*fillRate*damp)*dt; level += velocity*dt
                 if(level<0f || level>1f){level=level.coerceIn(0f,1f);velocity=0f}
-                val stiffness=if(palette.exactIosBar){if(compactMode)560f else 440f}else if(palette.fluidMotion){if(compactMode)470f else 390f}else if(compactMode)530f else 405f
-                val damping=if(palette.exactIosBar){if(compactMode)42f else 37f}else if(palette.fluidMotion){if(compactMode)40f else 35f}else if(compactMode)39f else 34f
+                val stiffness=if(palette.shapedBar){if(compactMode)560f else 440f}else if(palette.fluidMotion){if(compactMode)470f else 390f}else if(compactMode)530f else 405f
+                val damping=if(palette.shapedBar){if(compactMode)42f else 37f}else if(palette.fluidMotion){if(compactMode)40f else 35f}else if(compactMode)39f else 34f
                 shapeVelocity += ((expandTarget-expanded)*stiffness*shapeRate*shapeRate - shapeVelocity*damping*shapeRate*damp)*dt; expanded += shapeVelocity*dt
-                val revealK=if(palette.exactIosBar){if(showTarget==0f)520f else 430f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
-                val revealD=if(palette.exactIosBar){if(showTarget==0f)43f else 36f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
+                val revealK=if(palette.shapedBar){if(showTarget==0f)520f else 430f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)760f else 470f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)490f else 365f
+                val revealD=if(palette.shapedBar){if(showTarget==0f)43f else 36f}else if(showTarget==0f){if(horizontalBar && !palette.portraitLandscape && !compactMode)49f else 39f}else if(horizontalBar && !palette.portraitLandscape && !compactMode)37f else 32f
                 showVelocity += ((showTarget-shown)*revealK*revealRate*revealRate - showVelocity*revealD*revealRate*damp)*dt; shown += showVelocity*dt
                 stretchVelocity += ((stretchTarget-stretch)*stretchK*stretchRate*stretchRate - stretchVelocity*stretchD*stretchRate*damp)*dt
                 stretch += stretchVelocity*dt
@@ -495,7 +495,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         // Clear mode never substitutes the blurred texture for its sharp source.
         val sharp=if(clear)rawShader else rawShader ?: backgroundShader
         val soft=backgroundShader
-        val optical=materialTheme==2 && liquidMaterial.draw(c,p,shape,radius,sharp,opacity,if(palette.exactIosBar)0x71000000 else 0x301c2331,volumeOptics=true,heavy=heavyGlass,softSource=soft,hud=true)
+        val optical=materialTheme==2 && liquidMaterial.draw(c,p,shape,radius,sharp,opacity,if(palette.shapedBar)0x71000000 else 0x301c2331,volumeOptics=true,heavy=heavyGlass,softSource=soft,hud=true)
         if(!optical)GlassMaterial.hudSurface(c,p,shape,radius,
             if(clear)sharp else soft ?: sharp,palette,opacity)
         return optical
@@ -537,7 +537,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val cy=(top+bottom)*.5f
         val actualH=(bottom-top)*lerp(.64f,1f,vis)*(1f-.045f*squeeze)
         shape.set(centerX-actualW*.5f,cy-actualH*.5f,centerX+actualW*.5f,cy+actualH*.5f)
-        if(palette.exactIosBar)ExactIosGeometry.shape(shape,d,width.toFloat(),height.toFloat(),false,rightSide,horizontalVerticalAnchor,expansion,exactHeld,vis,elastic,palette.beta4Glass)
+        if(palette.shapedBar)ExactIosGeometry.shape(shape,d,width.toFloat(),height.toFloat(),false,rightSide,horizontalVerticalAnchor,expansion,exactHeld,vis,elastic,palette.beta4Glass)
         displaceForPress(vis)
         drawPressDepth(c,vis)
         val h = shape.height()
@@ -569,7 +569,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val fillTop = shape.bottom - h*progress
         val wavePath=liquid.make(shape,progress,motionStyle)
         // A rounded white meniscus on the narrow rail, flat/wave fill on the full capsule.
-        val fillPath=if(expansion<.22f && !palette.exactIosBar){
+        val fillPath=if(expansion<.22f && !palette.shapedBar){
             thinFill.reset()
             if(progress>0f){
                 fillBounds.set(shape.left,fillTop,shape.right,shape.bottom)
@@ -593,12 +593,12 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             val iconReveal=((expansion-.35f)/.65f).coerceIn(0f,1f)
             val a=vis*iconReveal*iconReveal*(3f-2f*iconReveal)
             val centerX=shape.centerX()
-            val centerY=shape.bottom-h*(if(palette.exactIosBar).16f else .19f)
+            val centerY=shape.bottom-h*(if(palette.shapedBar).16f else .19f)
             val inFill=((centerY-fillTop)/dp(18f)+.5f).coerceIn(0f,1f)
             p.color=if(inFill>.5f)VolumePalette.filledIcon(palette,(a*245).toInt()) else VolumePalette.icon(palette,Color.argb((a*245).toInt(),242,242,245))
             val iconSave=c.save()
             c.clipPath(clip)
-            speaker.drawStyled(c,centerX,centerY,if(palette.exactIosBar)shape.width()*.0155f else dp(if(horizontalBar).68f else .84f)*expansion,level,p.color,audioGlyph,palette.extra(HudExtras.SPEAKER))
+            speaker.drawStyled(c,centerX,centerY,if(palette.shapedBar)shape.width()*.0155f else dp(if(horizontalBar).68f else .84f)*expansion,level,p.color,audioGlyph,palette.extra(HudExtras.SPEAKER))
             c.restoreToCount(iconSave)
         }
         drawVolumeTitle(c,expansion,vis)
@@ -668,7 +668,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val expansion=expanded.coerceIn(0f,1f)
         val exiting=showTarget==0f
         HorizontalHudMotion.shape(shape,d,width.toFloat(),height.toFloat(),progress,expansion,vis,elastic,holdSqueeze,horizontalAnchor,horizontalVerticalAnchor,exiting,palette.compactSize)
-        if(palette.exactIosBar)ExactIosGeometry.shape(shape,d,width.toFloat(),height.toFloat(),true,rightSide,horizontalVerticalAnchor,expansion,exactHeld,vis,elastic)
+        if(palette.shapedBar)ExactIosGeometry.shape(shape,d,width.toFloat(),height.toFloat(),true,rightSide,horizontalVerticalAnchor,expansion,exactHeld,vis,elastic)
         else if(palette.portraitLandscape)ClassicLandscapeGeometry.shape(shape,d,height.toFloat(),progress,expansion,vis,elastic,holdSqueeze,horizontalVerticalAnchor,palette.compactSize)
         displaceForPress(vis)
         drawPressDepth(c,vis)
@@ -687,7 +687,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
         clip.reset();clip.addRoundRect(shape,radius,radius,Path.Direction.CW)
         val wave=liquid.makeHorizontal(shape,progress,motionStyle)
-        val fill=if(expansion<.22f && !palette.exactIosBar){
+        val fill=if(expansion<.22f && !palette.shapedBar){
             thinFill.reset()
             if(progress>0f){fillBounds.set(shape.left,shape.top,shape.left+shape.width()*progress,shape.bottom)
                 val cap=min(actualH*.5f,fillBounds.width()*.5f)*.60f*(1f-expansion/.22f);thinFill.addRoundRect(fillBounds,cap,cap,Path.Direction.CW)}
@@ -700,8 +700,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             liquid.horizontalParticles(c,shape,progress,motionStyle,vis*expansion)
             val iconReveal=((expansion-.35f)/.65f).coerceIn(0f,1f)
             val ia=(opacity*iconReveal*iconReveal*(3f-2f*iconReveal)).toInt()
-            val ix=if(palette.exactIosBar)shape.left+shape.width()*.16f else if(palette.portraitLandscape)shape.left+shape.width()*.19f else shape.left+actualH*.54f
-            val iconScale=if(palette.exactIosBar)actualH*.0155f else dp(.84f)*(actualH/dp(58f)).coerceIn(.4f,1f)*if(palette.portraitLandscape)expansion else 1f
+            val ix=if(palette.shapedBar)shape.left+shape.width()*.16f else if(palette.portraitLandscape)shape.left+shape.width()*.19f else shape.left+actualH*.54f
+            val iconScale=if(palette.shapedBar)actualH*.0155f else dp(.84f)*(actualH/dp(58f)).coerceIn(.4f,1f)*if(palette.portraitLandscape)expansion else 1f
             val light=VolumePalette.icon(palette,Color.argb(ia,242,242,245))
             val dark=VolumePalette.filledIcon(palette,ia)
             val e=c.save();c.clipOutPath(fill);speaker.drawStyled(c,ix,actualY,iconScale,level,light,audioGlyph,palette.extra(HudExtras.SPEAKER));c.restoreToCount(e)
@@ -729,7 +729,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 if(!wasCompact || !palette.holdExpand){compactMode=false;expandTarget=1f;if(wasCompact)titleVisible=true}
                 hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target;longFired=false
                 removeCallbacks(longPress);removeCallbacks(openAfterHaptic);removeCallbacks(expandThin)
-                if(wasCompact){if(palette.holdExpand)postDelayed(expandThin,if(palette.exactIosBar)180L else 220L)} else postDelayed(longPress,430L)
+                if(wasCompact){if(palette.holdExpand)postDelayed(expandThin,if(palette.shapedBar)180L else 220L)} else postDelayed(longPress,430L)
                 start(); return true
             }
             MotionEvent.ACTION_MOVE -> {

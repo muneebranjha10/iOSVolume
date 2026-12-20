@@ -6,7 +6,10 @@ root = Path(__file__).resolve().parents[1]
 src = root / 'app/src/main/java/com/s23hype/iosvolume'
 s = (src / 'VolumeSettings.kt').read_text()
 fields = re.search(r'data class VolumeSettings\((.*?)\) \{', s).group(1)
-names = re.findall(r'\bval\s+(\w+)\s*:', fields)
+# Runtime-only display state never goes through the preference provider.
+persisted, marker, derived = fields.partition(', @Transient ')
+assert marker and derived == 'val defaultPortrait:Boolean=false'
+names = re.findall(r'\bval\s+(\w+)\s*:', persisted)
 columns = re.search(r'MatrixCursor\(arrayOf\((.*?)\)\)', s).group(1)
 columns = re.findall(r'"([^"]+)"', columns)
 assert len(names) == len(set(names)) == len(columns), (names, columns)
@@ -83,7 +86,7 @@ print('PASS: landscape physical edge and shared geometry guards present')
 
 # Portrait mode is opt-in and uses its own position without overwriting landscape.
 assert 'val portraitBarStyle:Int=0' in fields
-assert 'horizontalBar=portraitBarStyle!=0,portraitLandscape=portraitBarStyle==2' in s
+assert 'horizontalBar=portraitBarStyle in 1..2,portraitLandscape=portraitBarStyle==2' in s
 assert 'landscapeX=portraitX,landscapeY=portraitY' in s
 assert 'else source.forDisplay(landscape)' in module
 assert 'settings.copy(portraitX=next.landscapeX,portraitY=next.landscapeY)' in activity
@@ -119,7 +122,7 @@ print('PASS: sharp capture budget and clear HUD optical source guards present')
 
 # Reference profile is optional, transient, and has three independent sizes.
 assert 'val exactIosBar:Boolean=false' in fields and 'val exactMaterial:Int=0' in fields
-assert 'if(!resolved.exactIosBar)return resolved' in s
+assert 'if(!resolved.shapedBar)return resolved' in s
 assert 'sessionPreferences.copy(exactIosBar=settings.exactIosBar,exactLandscapeMode=settings.exactLandscapeMode,' in module
 assert 'val resolved=landscapeSettings(rawProfile)' in module
 assert 'ExactIosGeometry.shape' in capsule and 'exactHeldVelocity' in capsule
@@ -383,10 +386,17 @@ for hz in (60, 90, 120):
 print('PASS: portrait glass bindings, release behavior and 60/90/120 Hz spring simulation')
 
 # The shared landscape preference and new portrait default are independent.
-assert 'val portraitReference:Boolean=true' in fields
+assert 'val portraitReference:Boolean=false' in fields
 assert 'val portraitScale:Int=100' in fields
-assert 'exactIosBar=portraitReference,exactMaterial=portraitMaterial' in s
-assert 'if(!p.getBoolean("portraitGlassV141",false))' in s
+assert 'defaultPortrait=portraitBarStyle==0' in s
+assert 'exactIosBar=portraitBarStyle in 1..2 && portraitReference' in s
+assert 'val shapedBar:Boolean get()=defaultPortrait || exactIosBar' in s
+assert 'val beta4Glass:Boolean get()=defaultPortrait ||' in s
+assert 'val verticalGlass=resolved.defaultPortrait ||' in s
+assert 'if(palette.shapedBar)ExactIosGeometry.shape' in capsule
+assert 'val heldTarget=if(palette.shapedBar' in capsule
+assert 'standardExactGroup->!editingExactLandscape() && (previewLandscape || settings.portraitBarStyle in 1..2)' in activity
+assert 'if(!p.getBoolean("portraitGlassV142",false))' in s
 assert 'keepFull=verticalGlass' in s and 'pressDepth=!verticalGlass' in s
 assert 'portraitScale=settings.portraitScale' in module
 assert 'settings.copy(portraitScale=it+55)' in activity

@@ -1,9 +1,9 @@
-# iOSVolume — 1.4.1-beta
+# iOSVolume — 1.4.2-beta
 
 ### Blue Glass on portrait displays
-The portrait panel now defaults to the Blue Glass simulation proportions. At 100% its width is about 30.2% of the usable display width, increasing to about 37.6% during a drag. A small screen can constrain the height. **Layout & motion → Portrait → Volume preview → Panel size** adjusts both dimensions from 55% to 115% of that reference. Repeated volume keys keep the wide form. Drag past an endpoint to stretch the lens, then release to settle. Long press without moving for the mixer.
+The portrait **Default capsule** now uses the Blue Glass simulation proportions, independently of Exact iOS Bar. Press a volume key to show it. At 100% its width is about 30.2% of the usable display width, increasing to about 37.6% during a drag. A small screen can constrain the height. **Layout & motion → Portrait → Volume preview → Panel size** adjusts both dimensions from 55% to 115% of that reference. Repeated volume keys keep the wide form. Drag past an endpoint to stretch the lens, then release to settle. Long press without moving for the mixer.
 
-On first load after an upgrade the module selects the vertical Liquid Glass profile, sets refraction to 100%, disables glass compatibility mode, and clears conflicting portrait Island, edge press and efficiency flags. Subsequent choices are retained. The landscape profile has separate controls. For the original customizable look turn off **Exact iOS Bar** in portrait. Keyguard still uses the original secure window without screen sampling.
+On first load after an upgrade the module selects the vertical Liquid Glass profile, sets refraction to 100%, disables glass compatibility mode, and clears conflicting portrait Island, edge press and efficiency flags. Subsequent choices are retained. The landscape profile has separate controls. Choose **Custom** under **Portrait volume style** to return to the original customizable look. Keyguard still uses the original secure window without screen sampling.
 
 The shader uses the actual backdrop. The blue artwork and simulated gesture track in the video are demonstration material only. The axes of the panel, glyph and lens use one fitted coordinate system. Device behavior still needs verification on Samsung firmware.
 
