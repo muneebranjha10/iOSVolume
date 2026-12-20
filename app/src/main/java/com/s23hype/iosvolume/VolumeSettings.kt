@@ -9,6 +9,7 @@ import android.net.Uri
 
 internal data class VolumeSettings(val right: Boolean = false, val height: Float = .24f, val cyan: Boolean = false, val motion: Int = 1, val thinFirst: Boolean = false, val appVolume:Boolean=false, val appPackages:Set<String> = emptySet(), val theme:Int=2, val volumeTheme:Int=-1, val mixerTheme:Int=1, val glassStrength:Int=0, val showMixerTabs:Boolean=true, val showSystemVolume:Boolean=true, val showSoundModes:Boolean=true, val mediaDuringCalls:Boolean=false, val horizontalBar:Boolean=false, val landscapeX:Float=-1f, val landscapeY:Float=0f, val matchMixer:Boolean=true, val refractionPercent:Int=100, val blurRadiusDp:Int=10, val liquidBlur:Boolean=false, val glowStyle:Int=0, val glowIntensity:Int=65, val fillColor:Int=0xfffafaf8.toInt(), val iconColor:Int=0, val glassTint:Int=0, val customGlow:Int=0, val safeGlass:Boolean=false, val reflectionPercent:Int=100, val rimPercent:Int=100, val depthPercent:Int=100, val tintPercent:Int=100, val lockscreenBar:Boolean=true, val keepFull:Boolean=false, val showPercent:Boolean=false, val hudDuration:Int=0, val stepHaptics:Boolean=false, val batteryGlass:Boolean=false, val portraitLandscape:Boolean=false, val compactSize:Boolean=false, val bodyRefraction:Boolean=false, val fluidMotion:Boolean=false, val holdExpand:Boolean=false, val volumeTitle:Boolean=false, val pressDepth:Boolean=false, val darkRim:Boolean=false, val portraitBarStyle:Int=0, val portraitX:Float=.5f, val portraitY:Float=0f, val customMotion:Boolean=false, val openSpeed:Int=100, val closeSpeed:Int=100, val expandSpeed:Int=100, val shrinkSpeed:Int=100, val fillSpeed:Int=100, val springDamping:Int=100, val stretchSpeed:Int=100, val stretchAmount:Int=100, val waveAmount:Int=100, val pressAmount:Int=100, val exactIosBar:Boolean=false, val exactMaterial:Int=0, val exactLandscapeMode:Boolean=false, val landscapeLiveBlur:Boolean=true, val landscapeLiquidFill:Boolean=true, val landscapeShowLabel:Boolean=false, val landscapeShowRouteButton:Boolean=true, val landscapeGlassIntensity:Int=100, val landscapeReflectionStrength:Int=100, val landscapeShowSpeaker:Boolean=false, val landscapeShowNumber:Boolean=true, val portraitExtras:Int=0, val landscapeExtras:Int=0, val landscapeRefraction:Int=100, val landscapeClarity:Int=100, val landscapeDispersion:Int=100, val landscapeDepth:Int=100) {
     val sliderTheme:Int get()=if(volumeTheme in 0..2)volumeTheme else theme
+    val beta4Glass:Boolean get()=exactIosBar && !horizontalBar && exactMaterial==0 && sliderTheme==2
     val resolvedMixerTheme:Int get()=if(matchMixer)sliderTheme else mixerTheme
     val landscapePositionX:Float get()=if(landscapeX in 0f..1f)landscapeX else if(right)1f else 0f
     fun extra(flag:Int)=(portraitExtras and flag)!=0
@@ -30,8 +31,10 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
             blurRadiusDp=if(resolved.landscapeLiveBlur)maxOf(32,resolved.blurRadiusDp) else 0,bodyRefraction=false)
         if(!resolved.exactIosBar)return resolved
         // Reference profile is transient: never save these overrides to user preferences.
+        val verticalGlass=!resolved.horizontalBar && exactMaterial==0
         return resolved.copy(volumeTheme=if(exactMaterial==0)2 else 1,
-            glassStrength=1,refractionPercent=125,blurRadiusDp=8,liquidBlur=false,safeGlass=false,
+            glassStrength=1,refractionPercent=if(verticalGlass)resolved.refractionPercent else 125,
+            blurRadiusDp=8,liquidBlur=false,safeGlass=verticalGlass && resolved.safeGlass,
             batteryGlass=false,bodyRefraction=true,fluidMotion=true,holdExpand=true,
             volumeTitle=true,pressDepth=true,darkRim=true,compactSize=false,customMotion=false,
             keepFull=false,thinFirst=false,motion=0,glowStyle=0,cyan=false,

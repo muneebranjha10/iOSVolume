@@ -15,6 +15,8 @@ with zipfile.ZipFile(p) as z:
     assert "AndroidManifest.xml" in z.namelist()
     dex=[n for n in z.namelist() if n.endswith(".dex")]
     assert dex
+    assert any(b"Lcom/s23hype/iosvolume/PortraitGlassLens;" in z.read(n) for n in dex)
+    assert b"Glasmio 0.1.7" in z.read("assets/licenses/credits.txt")
     for name in dex:
         d=z.read(name)
         assert d.startswith(b"dex\n"),name

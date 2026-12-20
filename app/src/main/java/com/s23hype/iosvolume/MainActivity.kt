@@ -564,7 +564,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.3.1  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.4.0-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -748,7 +748,7 @@ class MainActivity : Activity() {
         exact.addView(exactIosSwitch,LinearLayout.LayoutParams(-1,dp(52)))
         exactMaterialChoice=GlassChoice(this,listOf("Liquid Glass","Blur")){if(!updating)update(settings.copy(exactMaterial=it))}
         exact.addView(exactMaterialChoice,LinearLayout.LayoutParams(-1,dp(46)))
-        exact.addView(text("Reference profile replaces capsule size, motion, fill and optics while enabled. Saved custom settings are kept. Turn off to restore them.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        exact.addView(text("Vertical Liquid Glass uses the Beta 4 shape and motion. Start with 100% refraction. Drag to expand and release to settle. Your custom settings stay saved.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         exact.addView(action("Animation studio"){showPage(6,true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         val ios=section("Optional iOS refinements")
         compactSizeSwitch=Switch(this).apply{text=tr("Compact panel dimensions");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(compactSize=checked))}}
@@ -887,7 +887,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.3.1",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.4.0-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -1095,6 +1095,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
     private val speaker=SpeakerGlyph()
     private val islandPreview=IslandVolume()
     private val liquid=LiquidFill()
+    private val portraitLens=PortraitGlassLens()
     private val materialLens=LiquidMaterial(resources.displayMetrics.density)
     private val landscapeGlass=LandscapeGlassRenderer(resources.displayMetrics.density)
     private val edgeGlow=EdgeGlow(resources.displayMetrics.density)
@@ -1253,7 +1254,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             val sh=(if(settings.horizontalBar)ExactIosGeometry.SLOT_SHORT else ExactIosGeometry.SLOT_LONG)*unit
             val sx=if(settings.horizontalBar)phone.left+(w-sw)*side else if(settings.right)phone.right-sw else phone.left
             val sy=phone.top+(h-sh)*vertical
-            ExactIosGeometry.shape(capsule,unit,sw,sh,settings.horizontalBar,settings.right,vertical,expansion,0f,demoReveal,stretch)
+            ExactIosGeometry.shape(capsule,unit,sw,sh,settings.horizontalBar,settings.right,vertical,expansion,0f,demoReveal,stretch,settings.beta4Glass)
             capsule.offset(sx,sy)
         }else if(settings.horizontalBar && settings.portraitLandscape){
             val slotW=230f*unit;val slotH=100f*unit
@@ -1277,6 +1278,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             edgeGlow.rim(c,capsule,rad,true,demoReveal,expansion,level,abs(stretch).coerceIn(0f,1f))
             c.restoreToCount(phoneClip);return
         }
+        if(settings.beta4Glass && portraitLens.draw(c,capsule,wallpaper,settings,level,expansion,demoReveal,0f,speaker,AudioGlyph.SPEAKER))return
         val verticalRadius=capsule.width()*.5f
         edgeGlow.halo(c,capsule,verticalRadius,false,1f,expansion,level,abs(stretch).coerceIn(0f,1f))
         val optical=settings.sliderTheme==2 && materialLens.draw(c,p,capsule,verticalRadius,wallpaper,255,if(settings.exactIosBar)0x71000000 else 0x301c2331,volumeOptics=true,heavy=settings.glassStrength==1,softSource=blurredWallpaper,hud=true)

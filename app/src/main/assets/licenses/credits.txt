@@ -5,3 +5,9 @@ Includes modified GlassLayer 1.4.0 by drdisagree (GPLv3; revision bd2e7ceeace2ec
 Source: https://github.com/muneebranjha10/iOSVolume
 
 No warranty. See the included license texts.
+
+Glasmio 0.1.7 by NEORUAA, Copyright 2026 NEORUAA, Apache License 2.0
+https://github.com/NEORUAA/Glasmio
+Portions of GlassSdf.kt and NativeGlassRefraction.kt are adapted in
+PortraitGlassLens.kt for the SystemUI backdrop, volume fill and rim.
+Apache 2.0 text is included in android_liquid_glass_apache.txt.

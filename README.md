@@ -1,4 +1,13 @@
-# iOSVolume — 1.3.1
+# iOSVolume — 1.4.0-beta
+
+### Vertical Liquid Glass test
+In **Layout & motion**, choose the vertical portrait bar, enable **Exact iOS Bar** and select **Liquid Glass**. Turn off Dynamic Island for this orientation. Start at 100% refraction with compatibility mode off. Saved appearance settings are preserved.
+
+This profile uses the Glasmio 0.1.7 continuous corner field, lens displacement and spectral sampling on the existing sharp SystemUI backdrop. The fill has a flat boundary, with the speaker changing contrast as it crosses. Drag the wide bar, pull past either limit, and release to return to the wide state. Repeated hardware keys still select the thin rail. Holding without dragging retains the mixer shortcut. The in-app preview uses a local backdrop.
+
+The reference is the right side of the supplied Beta 4 comparison. Dimensions and spring timing are estimates from a cropped recording. Device rendering, capture latency and absolute scale still need comparison on a phone. Software rendering, unavailable frames and incompatible GPUs use the existing fallback. Lock-screen capture stays off. No new hooks, permissions or preference fields.
+
+Glasmio shader portions © 2026 NEORUAA, Apache-2.0. See the notice and license in app/src/main/assets/licenses.
 
 Experimental Samsung SystemUI LSPosed module by [s23_hype](https://t.me/s23_hype).
 

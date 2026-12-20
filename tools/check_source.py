@@ -56,7 +56,7 @@ print('PASS: vsync touch readback and raw landscape preference guards present')
 
 # 0.9.23: temporary expansion and unified optical path.
 assert 'finishTemporaryExpansion()' in capsule
-assert 'if(temporaryExpansion && !palette.keepFull)' in capsule
+assert 'if(temporaryExpansion && !palette.keepFull && !palette.beta4Glass)' in capsule
 assert 'c.drawRoundRect(x-half,y,x+half,y+h' not in capsule
 assert 'displaceForPress(vis)' in capsule
 optics = (src / 'VolumeOptics.kt').read_text()
@@ -342,3 +342,42 @@ assert 'MediaMuteMemory.max==maxVolume' in module and 'if(readLevel()==0)' in mo
 assert 'applied.landscapeDepth!=settings.landscapeDepth' in module
 assert 'doubleTap.reset();routePressed=true' in capsule
 print('PASS: 51 locale variants, 50 languages, core label coverage and audit fixes')
+
+# The existing portrait Liquid Glass profile is the only route into this
+# pass. Both renderers must feed it the sharp source in canvas coordinates.
+lens = (src / 'PortraitGlassLens.kt').read_text()
+assert 'exactIosBar && !horizontalBar && exactMaterial==0 && sliderTheme==2' in s
+assert 'safeGlass=verticalGlass && resolved.safeGlass' in s
+assert 'portraitLens.draw(c,capsule,wallpaper,settings' in activity
+assert 'portraitLens.draw(c,shape,rawShader,palette' in capsule
+assert 'cfg.safeGlass || source==null || !c.isHardwareAccelerated' in lens
+assert 'portraitLens.clear()' in capsule
+assert 'if(!palette.beta4Glass)shrinkToEdge()' in capsule
+assert 'wideTouch=beta4 && dragging && !compactTouch' in capsule
+assert 'stretchUntil=if(overshoot==0f)0L else Long.MAX_VALUE' in capsule
+assert 'if(beta4 && !horizontal)' in exact
+assert 'slotH*.5f-elastic*7.5f*unit' in exact
+uniforms = set(re.findall(r'uniform \w+ (\w+);', lens))
+bindings = set(re.findall(r'lens.set(?:FloatUniform|InputShader)\("(\w+)"', lens))
+assert uniforms == bindings, (uniforms, bindings)
+assert 'nativeGlassDisplacement(sd,' in lens and 'nativeGlassAberrate(uv,' in lens
+assert 'band < 7' in lens and 'body' in lens
+# Track the actual coefficients. Detect oscillation or an unfinished settle at
+# 60/90/120 Hz even when frame length is not an integer multiple of 1/120 s.
+import math
+def beta4_coefficient(name):
+    return float(re.search(r'val '+name+r'=if\(beta4\)([.\d]+)f',capsule).group(1))
+for hz in (60, 90, 120):
+    for spring in ('held', 'stretch'):
+        k=beta4_coefficient(spring+'K')
+        damping=beta4_coefficient(spring+'D')
+        steps=math.ceil(120/hz)
+        dt=1/(steps*hz)
+        x, speed=0., 0.
+        for goal in (1., 0.):
+            for i in range(math.ceil(.30/dt)):
+                speed += ((goal-x)*k-speed*damping)*dt
+                x += speed*dt
+                assert -.05 < x < 1.05
+            assert abs(x-goal)<.01, (hz,spring,x)
+print('PASS: portrait glass bindings, release behavior and 60/90/120 Hz spring simulation')
