@@ -50,6 +50,9 @@ internal class LandscapeGlassRenderer(private val density:Float){
         private set
     private val speaker=SpeakerGlyph()
     private var lastReportedStatus=""
+    private val trackGlass=GlasmioLens()
+    private val routeGlass=GlasmioLens()
+    private val fillGlass=GlasmioLens()
     private val inner=RectF()
     private val rim=RectF()
     private val path=Path()
@@ -84,13 +87,15 @@ internal class LandscapeGlassRenderer(private val density:Float){
             c.drawRoundRect(rim,rim.height()/2f,rim.height()/2f,paint);paint.shader=null;paint.style=Paint.Style.FILL
         }
     }
-    private fun frostedTrack(c:Canvas,box:RectF,soft:Shader?,vis:Float,intensity:Float,reflection:Float,pressed:Boolean=false){
+    private fun frostedTrack(c:Canvas,box:RectF,soft:Shader?,vis:Float,intensity:Float,reflection:Float,pressed:Boolean=false,glass:GlasmioLens=trackGlass){
         if(box.isEmpty)return
         val radius=box.height()*.5f
         val layer=c.saveLayerAlpha(box,(vis*255f).roundToInt().coerceIn(0,255))
         paint.shader=soft;paint.style=Paint.Style.FILL;paint.color=if(soft==null)0x90353537.toInt() else Color.WHITE
         if(soft!=null)paint.colorFilter=trackSaturation
-        c.drawRoundRect(box,radius,radius,paint);paint.shader=null;paint.colorFilter=null
+        if(!glass.draw(c,box,radius,soft,255,cfg.landscapeRefraction/100f,depth=cfg.landscapeDepth/100f))
+            c.drawRoundRect(box,radius,radius,paint)
+        paint.shader=null;paint.colorFilter=null
         paint.color=color((if(soft==null)26f else 42f)*intensity+(if(pressed)18f else 0f),52,51,50)
         c.drawRoundRect(box,radius,radius,paint)
         rim.set(box);rim.inset(.45f*density,.45f*density)
@@ -122,7 +127,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
         }
         val route=geo.route
         if(!route.isEmpty){
-            frostedTrack(c,route,bg,vis,intensity,reflection,pressed)
+            frostedTrack(c,route,bg,vis,intensity,reflection,pressed,routeGlass)
             val x=route.centerX();val y=route.centerY();val k=route.height()/96f
             paint.shader=null;paint.style=Paint.Style.FILL
             paint.color=color(vis*(if(pressed)62f else 32f),255,255,255)
@@ -176,7 +181,11 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 val opticalSource=source
                 val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
                 val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
-                val primary=cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
+                val nativeDrawn=cfg.landscapeLiquidFill && fillGlass.draw(c,inner,rr,opticalSource,
+                    (vis*255).roundToInt(),cfg.landscapeRefraction/100f*(1f+.12f*morphEnergy),
+                    color(68f*intensity*(2f-cfg.landscapeClarity/100f),234,242,252),
+                    cfg.landscapeDepth/100f,cfg.landscapeDispersion>100 && !cfg.extra(HudExtras.ECO),reflection)
+                val primary=nativeDrawn || cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.13f*intensity,cfg.landscapeRefraction/100f,cfg.landscapeClarity/100f,cfg.landscapeDispersion/100f,cfg.landscapeDepth/100f,cfg.extra(HudExtras.ADAPTIVE),cfg.extra(HudExtras.ECO))
                 val imported=!primary && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     fullLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.17f*intensity)
@@ -184,7 +193,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
                     glassFill.draw(c,inner,opticalSource,softSource,vis,.72f,1f,1f,.48f,reflection*.88f,morphEnergy,tint,lensMode=1f,flow=flow)
                 val optical=primary || imported || pillFallback || (cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
                     fallbackLens.draw(c,paint,inner,rr,opticalSource,(vis*255).toInt(),0x30282828,volumeOptics=true,heavy=true,softSource=softSource))
-                opticalStatus=when{!cfg.landscapeLiquidFill->"Liquid fill disabled";!cfg.landscapeLiveBlur->"Live blur disabled";source==null->"Waiting for sharp + blurred backdrop";primary->referenceLens.status;imported->"Full GlassBoard fallback: "+referenceLens.status;optical->"Alternate optical fallback: "+referenceLens.status;else->"No GPU lens: "+referenceLens.status}
+                opticalStatus=when{!cfg.landscapeLiquidFill->"Liquid fill disabled";!cfg.landscapeLiveBlur->"Live blur disabled";source==null->"Waiting for sharp + blurred backdrop";nativeDrawn->"Glasmio lens active";primary->referenceLens.status;imported->"Full GlassBoard fallback: "+referenceLens.status;optical->"Alternate optical fallback: "+referenceLens.status;else->"No GPU lens: "+referenceLens.status}
                 if(!optical && bg!=null){paint.color=Color.WHITE;paint.alpha=(vis*230).toInt();paint.shader=bg;c.drawRoundRect(inner,rr,rr,paint);paint.shader=null}
                 if(!optical){paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)}
                 // Never paint a fake highlight patch when the GPU lens fails.

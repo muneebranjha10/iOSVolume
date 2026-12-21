@@ -17,10 +17,12 @@ internal class PortraitGlassLens {
     private val paint=Paint()
     private var effect:RuntimeShader?=null
     private var failed=false
+    private var nativeLens=GlasmioLens()
 
     fun clear(){
         paint.shader=null
         effect=null
+        nativeLens=GlasmioLens()
     }
 
     fun draw(c:Canvas,box:RectF,source:Shader?,cfg:VolumeSettings,volume:Float,
@@ -33,11 +35,11 @@ internal class PortraitGlassLens {
         val radius=box.width()*.495f
         try{
             val lens=effect ?: RuntimeShader(SOURCE).also{effect=it}
-            lens.setInputShader("backdrop",source)
+            val input=nativeLens.bind(box,radius,source,cfg.refractionPercent.coerceIn(0,200)*.01f)
+            lens.setInputShader("backdrop",input)
             lens.setFloatUniform("origin",box.left,box.top)
             lens.setFloatUniform("size",box.width(),box.height())
             lens.setFloatUniform("cornerRadii",radius,radius,radius,radius)
-            lens.setFloatUniform("amount",cfg.refractionPercent.coerceIn(0,200)*.01f)
             lens.setFloatUniform("level",progress)
             lens.setFloatUniform("opacity",alpha)
             lens.setFloatUniform("held",held.coerceIn(0f,1f))
@@ -83,7 +85,7 @@ internal class PortraitGlassLens {
         const val SOURCE="""
 uniform shader backdrop;
 uniform float2 origin;
-uniform float amount;
+
 uniform float level;
 uniform float opacity;
 uniform float held;
@@ -139,35 +141,6 @@ float3 glassField(float2 p, float normalMix) {
     return float3(distance, nativeGlassSafeNormal(normal));
 }
 
-float nativeGlassDisplacement(float signedDistance, float inverseHeight, float signedAmount) {
-    float u = clamp(-signedDistance * inverseHeight, 0.0, 1.0);
-    return signedAmount * (1.0 - clamp(sqrt(u * (2.0 - u)), 0.0, 1.0));
-}
-
-float3 nativeGlassStraightColor(half4 color) {
-    float3 rgb = float3(color.rgb);
-    rgb = float3(abs(rgb.r) < 0.000001 ? 0.0 : rgb.r,
-        abs(rgb.g) < 0.000001 ? 0.0 : rgb.g, abs(rgb.b) < 0.000001 ? 0.0 : rgb.b);
-    return rgb / max(float(color.a), 0.000001);
-}
-half4 nativeGlassAberrate(float2 coordinate, float2 delta, float radius) {
-    float3 result = float3(0.0);
-    float alpha = 0.0;
-    for (int band = 0; band < 7; ++band) {
-        float offset = (3.0 - float(band)) * (1.0 / 3.0);
-        half4 sampleColor = nativeGlassSample(coordinate + delta * offset, radius);
-        float3 s = nativeGlassStraightColor(sampleColor);
-        float rw = max(1.0 - float(band) * (1.0 / 3.0), 0.0) * 0.5;
-        float gw = max(1.0 - abs(float(band) - 3.0) * (1.0 / 3.0), 0.0) * (1.0 / 3.0);
-        float bw = max(1.0 - float(6 - band) * (1.0 / 3.0), 0.0) * 0.5;
-        result += float3(s.r * rw, s.g * gw, s.b * bw);
-        alpha += float(sampleColor.a);
-    }
-    alpha /= 7.0;
-    // Literal premultiplied-mode shuffle in aberrate_texture's AIR. Opaque sources keep alpha 1.
-    return half4(result.r * alpha, result.g * alpha, result.b, alpha * alpha);
-}
-
 float easeRange(float lo, float hi, float x) {
     float t = clamp((x-lo)/(hi-lo),0.0,1.0);
     return t*t*(3.0-2.0*t);
@@ -192,24 +165,8 @@ half4 main(float2 xy) {
     float px = max(0.7, size.x / 110.0);
     float3 color = float3(1.0);
     if (filled < 1.0) {
-        float r = size.x * 0.5;
-        float bend = nativeGlassDisplacement(sd, 1.0 / max(0.85*r, 0.1), -1.10*r*amount);
-        float2 uv = xy + n * bend;
-        float dispersion = min(1.25*px, abs(bend)*0.014);
-        float3 scene;
-        if (economy > 0.5 || dispersion < 0.085)
-            scene = float3(nativeGlassSample(uv, 0.0).rgb);
-        else
-            scene = float3(nativeGlassAberrate(uv, n*dispersion, 0.0).rgb);
-
-        // A small cross filter is enough to tame jaggies in a folded letter.
-        // Keep the zero-strength and efficient paths to one backdrop read.
-        if (economy < 0.5 && amount > 0.0) {
-            float2 a = float2(0.82*px, 0.0);
-            float3 neighbors = float3(nativeGlassSample(uv+a,0.0).rgb + nativeGlassSample(uv-a,0.0).rgb
-                + nativeGlassSample(uv+a.yx,0.0).rgb + nativeGlassSample(uv-a.yx,0.0).rgb);
-            scene = scene * 0.32 + neighbors * 0.17;
-        }
+        float3 scene = float3(nativeGlassSample(pos,0.0).rgb);
+        scene = mix(scene,float3(dot(scene,float3(0.2126,0.7152,0.0722))),0.02*economy);
         // Keep text and small details legible through the body. Roll off the
         // brightest part of the backdrop and lift near-black backgrounds.
         float lum = dot(scene, float3(0.2126,0.7152,0.0722));

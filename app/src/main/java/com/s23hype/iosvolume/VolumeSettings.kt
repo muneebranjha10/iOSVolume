@@ -36,10 +36,10 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
         val resolved=oriented.copy(portraitExtras=orientationExtras(landscape))
         if(resolved.extra(HudExtras.ISLAND))return resolved.copy(horizontalBar=true,portraitLandscape=false,defaultPortrait=false,
             exactLandscapeMode=false,exactIosBar=false,landscapeX=.5f,landscapeY=0f,keepFull=true,thinFirst=false,
-            holdExpand=false,volumeTheme=0,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,pressDepth=false)
+            holdExpand=false,volumeTheme=resolved.sliderTheme,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,pressDepth=false)
         if(landscape && resolved.exactLandscapeMode)return resolved.copy(
             horizontalBar=true,portraitLandscape=false,exactIosBar=false,landscapeX=if(resolved.landscapeX<0f).5f else resolved.landscapeX,
-            keepFull=true,thinFirst=false,holdExpand=false,volumeTheme=1,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,liquidBlur=resolved.landscapeLiveBlur,
+            keepFull=true,thinFirst=false,holdExpand=false,volumeTheme=2,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,liquidBlur=resolved.landscapeLiveBlur,
             landscapeShowSpeaker=true,
             blurRadiusDp=if(resolved.landscapeLiveBlur)maxOf(32,resolved.blurRadiusDp) else 0,bodyRefraction=false)
         if(!resolved.shapedBar)return resolved
@@ -77,6 +77,12 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
                 val saved=p.getInt("portraitScale",PanelSize.DEFAULT)
                 val size=if(saved==100)PanelSize.DEFAULT else PanelSize.bound(saved)
                 p.edit().putInt("portraitScale",size).putBoolean("panelSizeV143",true).apply()
+            }
+            if(!p.getBoolean("glasmio145",false)){
+                p.edit().putBoolean("glasmio145",true).putInt("theme",2).putInt("volumeTheme",2)
+                    .putInt("mixerTheme",2).putBoolean("matchMixer",false)
+                    .putBoolean("landscapeLiquidFill",true).putBoolean("landscapeLiveBlur",true)
+                    .putBoolean("exactLandscapeMode",true).apply()
             }
             // Versions 1.1.5–1.1.8 forced route and number on and label off.
             // Start the newly independent controls with that visible appearance.

@@ -150,45 +150,8 @@ internal class GlassMenuIcon(context:Context,private val page:Int):View(context)
 // Glasmio 0.1.7 © NEORUAA, Apache 2.0. Reuse the same rounded field and
 // optical transfer as the HUD. Only app-owned colors are sampled here.
 internal class SettingsLens {
-    private var effect:RuntimeShader?=null
-    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-    private var disabled=false
-    fun draw(c:Canvas,box:RectF,r:Float,source:Shader?,raised:Boolean,alpha:Int=255):Boolean{
-        if(disabled || !c.isHardwareAccelerated || source==null || box.isEmpty || r<=0f)return false
-        return try{
-            val lens=effect ?: RuntimeShader(code).also{effect=it}
-            lens.setInputShader("backdrop",source)
-            lens.setFloatUniform("origin",box.left,box.top)
-            lens.setFloatUniform("size",box.width(),box.height())
-            lens.setFloatUniform("cornerRadii",r,r,r,r)
-            lens.setFloatUniform("amount",if(raised)1f else 0f)
-            paint.shader=lens
-            paint.alpha=alpha
-            c.drawRect(box,paint)
-            true
-        }catch(e:RuntimeException){
-            disabled=true
-            android.util.Log.w("iOSVolume","Settings glass fallback",e)
-            false
-        }
-    }
-    companion object {
-        private val code=PortraitGlassLens.SOURCE.substringBefore("float3 nativeGlassStraightColor")+"""
-half4 main(float2 xy) {
-    float3 f = glassField(xy-origin, 0.0);
-    float mask = clamp(0.5-f.x,0.0,1.0);
-    if (mask<=0.0) return half4(0.0);
-    float r = max(1.0,cornerRadii.x);
-    float offset = nativeGlassDisplacement(f.x,1.7/r,-0.83*r);
-    float3 scene = float3(nativeGlassSample(xy + f.yz*offset,0.0).rgb);
-    float u = clamp(-f.x/max(1.4,r*0.09),0.0,1.0);
-    float rim = 1.0-u*u*(3.0-2.0*u);
-    float shine = dot(f.yz,float2(-0.57,-0.82));
-    float3 rgb = scene*(0.78+0.12*amount)+float3(0.02,0.034,0.061);
-    rgb += rim*(0.08+0.28*shine*shine)+0.045*max(shine,0.0)*(1.0/(1.0+7.0*abs(f.x)/r));
-    float a = mask*(0.79+0.16*amount);
-    return half4(clamp(rgb,0.0,1.0)*a,a);
-}
-"""
-    }
+    private val lens=GlasmioLens()
+    fun draw(c:Canvas,box:RectF,r:Float,source:Shader?,raised:Boolean,alpha:Int=255)=
+        lens.draw(c,box,r,source,if(raised)alpha else alpha*85/100,
+            if(raised)1f else .8f,0x151f365f,rim=if(raised).95f else .6f)
 }

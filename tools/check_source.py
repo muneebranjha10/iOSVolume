@@ -363,8 +363,18 @@ assert 'slotH*.5f-elastic*7.5f*unit' in exact
 uniforms = set(re.findall(r'uniform \w+ (\w+);', lens))
 bindings = set(re.findall(r'lens.set(?:FloatUniform|InputShader)\("(\w+)"', lens))
 assert uniforms == bindings, (uniforms, bindings)
-assert 'nativeGlassDisplacement(sd,' in lens and 'nativeGlassAberrate(uv,' in lens
-assert 'band < 7' in lens and 'body' in lens
+native=(src/'GlasmioSource.kt').read_text()
+adapter=(src/'GlasmioLens.kt').read_text()
+assert 'nativeGlassDisplacement(sd,' in native and 'nativeGlassAberrate(coordinate +' in native
+assert 'band < 7' in native and 'nativeGlassRefractionWeight(sd,' in native
+assert 'RuntimeShader(GLASMIO_LENS)' in adapter and 'nativeLens.bind(' in lens
+assert set(re.findall(r'uniform \w+ (\w+);',native)) == set(re.findall(r'set(?:FloatUniform|InputShader)\("(\w+)"',adapter))-{'offset','backdrop'}
+assert 'tabLens.draw(' in mixer and 'lens?.draw(' in mixer and 'appLenses[index]' in mixer
+assert 'glasmio.draw(' in (src/'GlassMaterial.kt').read_text()
+assert 'GlasmioLens()' in (src/'AmoledGlass.kt').read_text() and 'GlasmioLens()' in (src/'HudExtras.kt').read_text()
+assert 'fillGlass.draw(' in land and 'glass:GlasmioLens=trackGlass' in land and 'pressed,routeGlass)' in land
+assert 'putInt("mixerTheme",2)' in s and 'putBoolean("exactLandscapeMode",true)' in s
+print('PASS: shared Glasmio uniforms, portrait, standard bars, settings, island, mixer, landscape surfaces')
 # Track the actual coefficients. Detect oscillation or an unfinished settle at
 # 60/90/120 Hz even when frame length is not an integer multiple of 1/120 s.
 import math
@@ -397,7 +407,7 @@ assert 'portraitScaleBar.progress=settings.portraitScale-PanelSize.MIN' in activ
 assert 'tuningSlider(PanelSize.MAX-PanelSize.MIN' in activity
 assert 'PanelSize.bound(percent)' in exact
 assert 'float3 color = float3(1.0);' in lens
-assert lens.index('if (filled < 1.0)') < lens.index('float bend = nativeGlassDisplacement(sd,')
+assert lens.index('if (filled < 1.0)') < lens.index('float3 scene = float3(nativeGlassSample(pos,')
 assert 'color = mix(body,float3(1.0),filled);' in lens and 'chroma*0.28' not in lens
 assert 'if(settings.beta4Glass)Color.WHITE else' in (src/'GlassMaterial.kt').read_text()
 assert 'defaultPortrait=portraitBarStyle==0' in s

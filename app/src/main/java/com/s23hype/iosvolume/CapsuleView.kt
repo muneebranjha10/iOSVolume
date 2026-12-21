@@ -506,7 +506,8 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         if(palette.extra(HudExtras.ISLAND) && horizontalBar){
             islandSlot.set(0f,0f,width.toFloat(),height.toFloat())
             island.shape(shape,islandSlot,d,shown)
-            island.draw(c,shape,level,shown,audioGlyph,palette.extra(HudExtras.SPEAKER))
+            syncGlassBackdrop()
+            island.draw(c,shape,level,shown,audioGlyph,palette.extra(HudExtras.SPEAKER),if(palette.safeGlass || palette.sliderTheme!=2)null else rawShader)
             lastShape.set(shape);return
         }
         if(horizontalBar){drawHorizontal(c);return}
@@ -603,13 +604,16 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         }
         drawVolumeTitle(c,expansion,vis)
     }
-    private fun drawLandscapeGlass(c:Canvas){
+    private fun syncGlassBackdrop(){
         val oldX=loc[0];val oldY=loc[1];backdropLocation()
         if(oldX!=loc[0] || oldY!=loc[1])backdropDirty=true
         if(backdropDirty){
             matrix.setScale(1f/scale,1f/scaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());rawShader?.setLocalMatrix(matrix)
             matrix.setScale(1f/blurScaleX,1f/blurScaleY);matrix.postTranslate(crop.left-loc[0].toFloat(),crop.top-loc[1].toFloat());backgroundShader?.setLocalMatrix(matrix);backdropDirty=false
         }
+    }
+    private fun drawLandscapeGlass(c:Canvas){
+        syncGlassBackdrop()
         val geometry=landscapeGlass.draw(c,RectF(0f,0f,width.toFloat(),height.toFloat()),level,target,shown,stretch,velocity,backgroundShader,rawShader,audioGlyph,routePressed,holdSqueeze,showTarget==0f,liveHud=!previewBackdrop)
         shape.set(geometry.track);lastShape.set(shape)
     }

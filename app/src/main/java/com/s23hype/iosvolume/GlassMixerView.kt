@@ -242,11 +242,15 @@ internal class GlassMixerView(
             addUpdateListener{pageBlend=it.animatedValue as Float;postInvalidateOnAnimation()};start()
         }
     }
+    private val tabLens=GlasmioLens()
+    private val selectedTab=RectF()
     private fun drawTabs(c:Canvas,alpha:Float){
         val a=(alpha*255).toInt().coerceIn(0,255)
         val half=tabs.width()/2;val center=tabs.left+half*(.5f+pageBlend)
         p.style=Paint.Style.FILL;p.color=Color.argb((a*.22f).toInt(),245,247,255)
-        c.drawRoundRect(center-half/2,tabs.top,center+half/2,tabs.bottom,dp(14f),dp(14f),p)
+        selectedTab.set(center-half/2,tabs.top,center+half/2,tabs.bottom)
+        if(materialTheme!=2 || palette.safeGlass || !tabLens.draw(c,selectedTab,dp(14f),backdrop ?: blurredBackdrop,a,
+            palette.refractionPercent/100f,0x55394154,rim=.85f))c.drawRoundRect(selectedTab,dp(14f),dp(14f),p)
         text.textAlign=Paint.Align.CENTER;text.textSize=dp(12f);text.color=Color.argb(a,250,250,250)
         c.drawText("System",tabs.left+half*.5f,tabs.centerY()+dp(4f),text)
         c.drawText("Apps",tabs.left+half*1.5f,tabs.centerY()+dp(4f),text)
