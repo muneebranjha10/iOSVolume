@@ -1,4 +1,6 @@
-# iOSVolume — 1.4.6-beta
+# iOSVolume — 1.4.7-beta
+
+Version 1.4.7 matches the comparison video’s default 100% portrait mixer depth and 34 dp mixer corner radius. Landscape fill gets up to 6.5% extra refraction while held, independent of slider velocity or overscroll. Custom landscape tuning still applies.
 
 Version 1.4.6 uses the portrait shader for all Liquid Glass surfaces, clears the optional blur once and removes the mandatory landscape blur. The 1.4.5 update selects Liquid Glass for both panels and the mixer, enables Exact Landscape Glass with its live backdrop and fill, and keeps subsequent choices. The original Glasmio 0.1.7 lens runs on Android Canvas. Live HUD surfaces use available screen samples. Settings use generated colors. Compatibility mode, locked screens, unavailable samples and unsupported GPU paths retain fallbacks.
 ### Blue Glass on portrait displays

@@ -183,7 +183,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
                 val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
                 val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
                 val nativeDrawn=cfg.landscapeLiquidFill && fillGlass.draw(c,inner,rr,opticalSource,
-                    (vis*255).roundToInt(),cfg.landscapeRefraction/100f*(1f+.12f*morphEnergy),
+                    (vis*255).roundToInt(),cfg.landscapeRefraction/100f*(1f+.065f*touch),
                     depth=cfg.landscapeDepth/100f,spectral=cfg.landscapeDispersion>100 && !cfg.extra(HudExtras.ECO),
                     held=touch,economy=cfg.extra(HudExtras.ECO))
                 val primary=nativeDrawn || cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&

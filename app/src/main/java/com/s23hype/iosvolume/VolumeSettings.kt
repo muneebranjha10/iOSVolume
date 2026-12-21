@@ -52,7 +52,7 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
             volumeTitle=true,pressDepth=!verticalGlass,darkRim=true,compactSize=false,customMotion=false,
             keepFull=verticalGlass && resolved.keepFull,thinFirst=verticalGlass && resolved.thinFirst,motion=0,glowStyle=0,cyan=false,
             fillColor=if(verticalGlass)0xffffffff.toInt() else 0xfffaf8f3.toInt(),iconColor=0,glassTint=0,reflectionPercent=65,
-            rimPercent=65,depthPercent=110,tintPercent=100,showPercent=false)
+            rimPercent=65,depthPercent=if(verticalGlass)100 else 110,tintPercent=100,showPercent=false)
     }
     fun motionFactor(value:Int):Float=if(customMotion)value/100f else 1f
     companion object {

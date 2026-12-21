@@ -464,7 +464,7 @@ internal class GlassMixerView(
         val source=if(originSet)originCapsule else rows[0]
         drawBox.set(mix(source.left,box.left,t),mix(source.top,box.top,t),
             mix(source.right,box.right,t),mix(source.bottom,box.bottom,t))
-        corner=mix(min(source.width(),source.height())*.5f,dp(29f),t).coerceAtMost(min(drawBox.width(),drawBox.height())*.5f)
+        corner=mix(min(source.width(),source.height())*.5f,dp(if(materialTheme==2)34f else 29f),t).coerceAtMost(min(drawBox.width(),drawBox.height())*.5f)
     }
     private fun updateBackdropMatrix(){
         if(backdrop==null && blurredBackdrop==null)return

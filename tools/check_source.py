@@ -457,3 +457,16 @@ for w,h in [(945,1710),(1080,1920),(1080,2112),(1440,2600),(730,760),(412,600)]:
                 assert cx-width/2>=0 and cx+width/2<=sw
                 assert cy-length/2>=18.5*unit and cy+length/2<=sh
 print('PASS: solid white fill guard, 55% default, 30-115% selection, title and overpull fit')
+
+# Compare the primary Glasmio paths with the side-by-side video settings.
+assert 'depthPercent=if(verticalGlass)100 else 110' in s
+assert 'dp(if(materialTheme==2)34f else 29f)' in mixer
+assert 'depth=palette.depthPercent/100f' in (src/'GlassMaterial.kt').read_text()
+assert 'float3 body = 0.211 + 0.32*lum + chroma*(0.61 + 0.455*mid)' in lens
+assert 'float px = max(0.7, min(size.x,size.y) / 110.0)' in lens
+assert 'setFloatUniform("height",r*.85f*depth.coerceIn(.1f,2f))' in adapter
+assert 'setFloatUniform("amount",r*1.10f*power)' in adapter
+assert 'cfg.landscapeRefraction/100f*(1f+.065f*touch)' in land
+assert 'morphEnergy' not in land.split('val nativeDrawn=')[1].split('val primary=')[0]
+assert 'landscapeDepth:Int=100' in fields and 'landscapeRefraction:Int=100' in fields
+print('PASS: comparison video tint, mixer radius and depth, hold-only landscape refraction')
