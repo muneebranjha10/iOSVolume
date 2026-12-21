@@ -39,6 +39,7 @@ private class GlassCard(private val density: Float, private val radiusDp: Float,
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val rim = RectF()
+    private val lens=SettingsLens()
     private var body: Shader? = null
     private var edge: Shader? = null
     private var sheen: Shader? = null
@@ -50,8 +51,8 @@ private class GlassCard(private val density: Float, private val radiusDp: Float,
         rect.set(bounds)
         rim.set(rect); rim.inset(density*.55f,density*.55f)
         if (rect.isEmpty) return
-        val colors = if (raised) intArrayOf(0xff222630.toInt(),0xff101116.toInt(),0xff0c0d11.toInt(),0xff191923.toInt())
-            else intArrayOf(0xff17191f.toInt(),0xff0c0d10.toInt(),0xff09090b.toInt(),0xff14151a.toInt())
+        val colors = if (raised) intArrayOf(0xff366692.toInt(),0xff1d3056.toInt(),0xff222043.toInt(),0xff483a70.toInt())
+            else intArrayOf(0xff193258.toInt(),0xff111931.toInt(),0xff0e1226.toInt(),0xff30224c.toInt())
         body = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,colors,floatArrayOf(0f,.26f,.70f,1f),Shader.TileMode.CLAMP)
         edge = LinearGradient(rect.left,rect.top,rect.right,rect.bottom,
             intArrayOf(0x88e0ebff.toInt(),0x20ffffff,0x14ffffff,0x668ea0c4),floatArrayOf(0f,.25f,.64f,1f),Shader.TileMode.CLAMP)
@@ -62,7 +63,7 @@ private class GlassCard(private val density: Float, private val radiusDp: Float,
         if (rect.isEmpty) return
         val radius = (radiusDp*density).coerceAtMost(min(rect.width(),rect.height())*.5f)
         paint.color = Color.WHITE;paint.alpha=opacity;paint.colorFilter=filter;paint.style=Paint.Style.FILL
-        paint.shader=body;canvas.drawRoundRect(rect,radius,radius,paint)
+        if(filter!=null || !lens.draw(canvas,rect,radius,body,raised,opacity)){paint.shader=body;canvas.drawRoundRect(rect,radius,radius,paint)}
         paint.shader=sheen;canvas.drawRoundRect(rect,radius,radius,paint)
         if(!rim.isEmpty){
             paint.shader=edge;paint.style=Paint.Style.STROKE;paint.strokeWidth=density*.85f
@@ -83,7 +84,7 @@ private class GlassCard(private val density: Float, private val radiusDp: Float,
 internal class GlassHero(context: Context): View(context) {
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private val r=RectF()
-    private val lens=LiquidMaterial(1f)
+    private val lens=SettingsLens()
     private val source=LinearGradient(-100f,-70f,100f,70f,
         intArrayOf(0xff1d2331.toInt(),0xff738bb0.toInt(),0xff242837.toInt(),0xff887da5.toInt()),null,Shader.TileMode.CLAMP)
     private val rim=LinearGradient(-100f,-70f,100f,70f,intArrayOf(0xfff3f6ff.toInt(),0x30ffffff,0xffa1b7df.toInt()),null,Shader.TileMode.CLAMP)
@@ -106,7 +107,7 @@ internal class GlassHero(context: Context): View(context) {
         r.set(x-w/2,y-h/2,x+w/2,y+h/2);val rad=w/2
         p.shader=null;p.color=0x99000000.toInt()
         c.drawRoundRect(r.left+2,r.top+4,r.right+2,r.bottom+4,rad,rad,p)
-        if(!lens.draw(c,p,r,rad,source,235,0x4a141821)){
+        if(!lens.draw(c,r,rad,source,true,235)){
             p.color=Color.WHITE;p.shader=source;c.drawRoundRect(r,rad,rad,p);p.shader=null
         }
         clip.reset();clip.addRoundRect(r,rad,rad,Path.Direction.CW)
@@ -143,5 +144,51 @@ internal class GlassMenuIcon(context:Context,private val page:Int):View(context)
             else->{path.reset();path.moveTo(-12f,8f);path.cubicTo(-4f,8f,-5f,-10f,2f,-6f);path.cubicTo(7f,-3f,6f,4f,12f,-9f);c.drawPath(path,p);c.drawLine(6f,-9f,12f,-9f,p);c.drawLine(12f,-9f,12f,-3f,p)}
         }
         c.restoreToCount(save)
+    }
+}
+
+// Glasmio 0.1.7 © NEORUAA, Apache 2.0. Reuse the same rounded field and
+// optical transfer as the HUD. Only app-owned colors are sampled here.
+internal class SettingsLens {
+    private var effect:RuntimeShader?=null
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+    private var disabled=false
+    fun draw(c:Canvas,box:RectF,r:Float,source:Shader?,raised:Boolean,alpha:Int=255):Boolean{
+        if(disabled || !c.isHardwareAccelerated || source==null || box.isEmpty || r<=0f)return false
+        return try{
+            val lens=effect ?: RuntimeShader(code).also{effect=it}
+            lens.setInputShader("backdrop",source)
+            lens.setFloatUniform("origin",box.left,box.top)
+            lens.setFloatUniform("size",box.width(),box.height())
+            lens.setFloatUniform("cornerRadii",r,r,r,r)
+            lens.setFloatUniform("amount",if(raised)1f else 0f)
+            paint.shader=lens
+            paint.alpha=alpha
+            c.drawRect(box,paint)
+            true
+        }catch(e:RuntimeException){
+            disabled=true
+            android.util.Log.w("iOSVolume","Settings glass fallback",e)
+            false
+        }
+    }
+    companion object {
+        private val code=PortraitGlassLens.SOURCE.substringBefore("float3 nativeGlassStraightColor")+"""
+half4 main(float2 xy) {
+    float3 f = glassField(xy-origin, 0.0);
+    float mask = clamp(0.5-f.x,0.0,1.0);
+    if (mask<=0.0) return half4(0.0);
+    float r = max(1.0,cornerRadii.x);
+    float offset = nativeGlassDisplacement(f.x,1.7/r,-0.83*r);
+    float3 scene = float3(nativeGlassSample(xy + f.yz*offset,0.0).rgb);
+    float u = clamp(-f.x/max(1.4,r*0.09),0.0,1.0);
+    float rim = 1.0-u*u*(3.0-2.0*u);
+    float shine = dot(f.yz,float2(-0.57,-0.82));
+    float3 rgb = scene*(0.78+0.12*amount)+float3(0.02,0.034,0.061);
+    rgb += rim*(0.08+0.28*shine*shine)+0.045*max(shine,0.0)*(1.0/(1.0+7.0*abs(f.x)/r));
+    float a = mask*(0.79+0.16*amount);
+    return half4(clamp(rgb,0.0,1.0)*a,a);
+}
+"""
     }
 }

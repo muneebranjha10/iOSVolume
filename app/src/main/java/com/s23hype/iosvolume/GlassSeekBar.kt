@@ -22,7 +22,7 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
     private val knob=RectF()
     private val rim=RectF()
     private val active=RectF()
-    private val lens=LiquidMaterial(d)
+    private val lens=SettingsLens()
     private val matrix=Matrix()
     private val accent=LinearGradient(0f,0f,1f,0f,intArrayOf(0xff788ba9.toInt(),0xffe6ecff.toInt()),null,Shader.TileMode.CLAMP)
     private val spectrum=LinearGradient(0f,0f,1f,0f,intArrayOf(0xffff5050.toInt(),0xffffeb48.toInt(),0xff45e66b.toInt(),0xff42e9e9.toInt(),0xff4b73ff.toInt(),0xffdc50fa.toInt(),0xffff5050.toInt()),null,Shader.TileMode.CLAMP)
@@ -98,7 +98,7 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         c.drawRoundRect(rim,radius,radius,paint)
         // Refract the slider's own colored gradient, then layer a clear
         // specular body. The GPU shader has the existing safe fallback.
-        val drawn=lens.draw(c,paint,knob,radius,shader,205,0x26334455,volumeOptics=true)
+        val drawn=lens.draw(c,knob,radius,shader,true,205)
         if(!drawn){paint.shader=null;paint.color=0xff7893b5.toInt();c.drawRoundRect(knob,radius,radius,paint)}
         matrix.setScale(1f,knob.height());matrix.postTranslate(0f,knob.top)
         body.setLocalMatrix(matrix);paint.shader=body;paint.alpha=255

@@ -553,7 +553,8 @@ class MainActivity : Activity() {
         val root=FrameLayout(this)
         root.post{RefreshTarget.apply(window,root)}
         atmosphere=SettingsAtmosphere(this)
-        root.setBackgroundColor(Color.BLACK)
+        atmosphere.setMaterial(2f,false)
+        root.addView(atmosphere,FrameLayout.LayoutParams(-1,-1))
         val shell=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         root.addView(shell,FrameLayout.LayoutParams(-1,-1))
         val scroll=ScrollView(this).apply{isFillViewport=true;isVerticalScrollBarEnabled=false;clipToPadding=false};screenScroll=scroll
@@ -564,7 +565,7 @@ class MainActivity : Activity() {
             shell.setPadding(bars.left,bars.top,bars.right,bars.bottom)
             insets
         }
-        val toolbar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(8),dp(18),dp(10));setBackgroundColor(Color.BLACK)}
+        val toolbar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(8),dp(18),dp(10));background=AmoledGlass.card(context,0f,true)}
         backButton=MenuChevron(this,true).apply{contentDescription=tr("Back to menu");isClickable=true;isFocusable=true;background=AmoledGlass.ripple(context,22f,true);setOnClickListener{showPage(0,true)}}
         AppMotion.press(backButton,.90f)
         toolbar.addView(backButton,LinearLayout.LayoutParams(dp(44),dp(44)))
@@ -581,7 +582,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.4.3-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.4.4-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -720,7 +721,7 @@ class MainActivity : Activity() {
         portraitStyleGroup=portraitLayout
         portraitStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal","Custom")){if(!updating)changeBarStyle(false,it)}
         portraitLayout.addView(portraitStyle,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-        portraitLayout.addView(text("Default capsule uses Liquid Glass and expands as you drag. Adjust Panel size under Volume preview. Choose Custom for the previous style.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
+        portraitLayout.addView(text("Default capsule uses Liquid Glass. It shrinks to a thin bar after a pause. Hold the thin bar to expand it. Adjust Panel size under Volume preview. Choose Custom for the previous style.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         val landscapeLayout=section("Standard landscape style")
         landscapeStyleGroup=landscapeLayout
         barStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal")){if(!updating && !editingExactLandscape())changeBarStyle(true,it)}
@@ -919,7 +920,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.4.3-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.4.4-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -1012,7 +1013,7 @@ private class GlassChoice(context:Context,labels:List<String>,private val change
     private var position=0f
     private var animator:ValueAnimator?=null
     private val d=resources.displayMetrics.density
-    private val lens=LiquidMaterial(d)
+    private val lens=SettingsLens()
     private val selectedRect=RectF()
     var source:(()->Shader?)?=null
     var material=0f
@@ -1046,14 +1047,14 @@ private class GlassChoice(context:Context,labels:List<String>,private val change
     override fun onDraw(c:Canvas){
         val radius=17*d
         if(width<=0 || height<=0)return
-        p.shader=null;p.color=0xff08090c.toInt();c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),radius,radius,p)
+        p.shader=null;p.color=0x9910172c.toInt();c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),radius,radius,p)
         p.style=Paint.Style.STROKE;p.strokeWidth=.75f*d;p.color=0x26ffffff;c.drawRoundRect(d*.5f,d*.5f,width-d*.5f,height-d*.5f,radius,radius,p);p.style=Paint.Style.FILL
         val w=(width-paddingLeft-paddingRight).toFloat()/childCount.coerceAtLeast(1)
         val x=paddingLeft+w*(if(layoutDirection==View.LAYOUT_DIRECTION_RTL)childCount-1-position else position)
         selectedRect.set(x,paddingTop.toFloat(),x+w,height-paddingBottom.toFloat())
         val glass=LinearGradient(selectedRect.left,selectedRect.top,selectedRect.right,selectedRect.bottom,
-            intArrayOf(0xff4a566b.toInt(),0xff232731.toInt(),0xff424052.toInt()),null,Shader.TileMode.CLAMP)
-        if(material.toInt()!=2 || !lens.draw(c,p,selectedRect,13*d,glass,255,0x25373c49)){
+            intArrayOf(0xff367694.toInt(),0xff243561.toInt(),0xff544885.toInt()),null,Shader.TileMode.CLAMP)
+        if(!lens.draw(c,selectedRect,13*d,glass,true)){
             p.color=Color.WHITE;p.shader=glass
             c.drawRoundRect(selectedRect,13*d,13*d,p);p.shader=null
         }
@@ -1084,7 +1085,7 @@ private class SettingsAtmosphere(context:Context):View(context){
         val angle=phase*2f*PI.toFloat()
         val w=width.toFloat().coerceAtLeast(1f);val h=height.toFloat().coerceAtLeast(1f)
         return LinearGradient(w*(.12f+.10f*sin(angle))-dx,-dy,w*(.88f+.08f*cos(angle))-dx,h-dy,
-            intArrayOf(0xff080b11.toInt(),0xff111924.toInt(),0xff151a26.toInt(),0xff090e16.toInt()),floatArrayOf(0f,.36f,.68f,1f),Shader.TileMode.CLAMP)
+            intArrayOf(0xff10152f.toInt(),0xff173e65.toInt(),0xff30204f.toInt(),0xff080d20.toInt()),floatArrayOf(0f,.36f,.68f,1f),Shader.TileMode.CLAMP)
     }
     private var animator:ValueAnimator?=null
     private val colors=intArrayOf(0x28355999,0x00355999)
@@ -1230,7 +1231,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
                 expansion=if(settings.keepFull)1f else when{t<.14f->smooth(t/.14f);t<.48f->1f;t<.64f->1f-smooth((t-.48f)/.16f);t<.86f->0f;else->smooth((t-.86f)/.14f)*(if(settings.thinFirst)0f else 1f)}
                 level=when{t<.18f->.55f;t<.38f->.55f+.40f*smooth((t-.18f)/.20f);t<.56f->.95f;t<.78f->.95f-.64f*smooth((t-.56f)/.22f);else->.31f+.24f*smooth((t-.78f)/.22f)}
                 if(settings.beta4Glass && !landscapeDisplay){
-                    demoHeld=smooth((t-.12f)/.065f)*(1f-smooth((t-.80f)/.065f))
+                    demoHeld=smooth((t-.12f)/.065f)*(1f-smooth((t-.44f)/.065f))
                     level=when{
                         t<.40f->.55f+.45f*smooth((t-.16f)/.24f)
                         t<.74f->1f-smooth((t-.47f)/.27f)

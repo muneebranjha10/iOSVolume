@@ -164,7 +164,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val alpha=(vis*reveal*((expansion-.50f)/.50f).coerceIn(0f,1f)*255f).toInt()
         if(alpha<1)return
         val unit=if(beta4)ExactIosGeometry.portraitUnit(width.toFloat(),height.toFloat()) else d
-        titlePaint.textSize=unit*(if(beta4)13f else if(palette.shapedBar)12f else 11f)
+        titlePaint.textSize=unit*(if(beta4)11.8f else if(palette.shapedBar)12f else 11f)
         if(beta4){
             val room=(width-2f*unit).coerceAtLeast(1f)
             val measured=titlePaint.measureText(volumeTitle)
@@ -173,7 +173,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         val half=(titlePaint.measureText(volumeTitle)*.5f+unit).coerceAtMost(width*.5f)
         val x=shape.centerX().coerceIn(half,width-half)
         val h=unit*(if(beta4)15f else if(palette.shapedBar)17f else 18f)
-        val gap=unit*(if(beta4)3.5f else if(palette.shapedBar)5f else 4f)
+        val gap=unit*(if(beta4)5f else if(palette.shapedBar)5f else 4f)
         val y=when{
             shape.top>=h+gap->shape.top-h-gap
             shape.bottom+gap+h<=height->shape.bottom+gap
@@ -230,7 +230,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         c.drawPath(edgePath,edgePaint)
     }
     private fun finishTemporaryExpansion(){
-        if(temporaryExpansion && !palette.keepFull && !palette.beta4Glass){
+        if(temporaryExpansion && !palette.keepFull){
             compactMode=true;presses=2;expandTarget=0f
             // Keep the label alive until the spring shrinks below its fade threshold.
             start()
@@ -335,6 +335,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         
         compactMode = useCompact; presses = if (useCompact) 2 else 1
         expandTarget = if (useCompact) 0f else 1f
+        if(palette.beta4Glass && !palette.keepFull && !useCompact)scheduleCompact(850L)
         stretch = 0f; stretchVelocity = 0f; stretchTarget = 0f; stretchUntil = 0L
         pulseEdge()
         start()
@@ -342,8 +343,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
     // Settings-only sandbox calls this; no audio or SystemUI action.
     fun previewExpansion(full:Boolean){
         if(showTarget==0f)reopen()
-        if(!full && palette.keepFull && !palette.beta4Glass)return
-        if(palette.beta4Glass){temporaryExpansion=full;compactMode=false;expandTarget=1f;start();return}
+        if(!full && palette.keepFull)return
         compactMode=!full;expandTarget=if(full)1f else 0f
         if(palette.shapedBar)temporaryExpansion=full
         titleVisible=full;start()
@@ -738,7 +738,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                     if(hasDragged) {
                         // Use the fitted travel, independent of the current spring pose.
                         val travel=if(palette.beta4Glass)
-                            ExactIosGeometry.HELD_LENGTH*ExactIosGeometry.portraitUnit(width.toFloat(),height.toFloat())
+                            ExactIosGeometry.GLASS_HELD_LENGTH*ExactIosGeometry.portraitUnit(width.toFloat(),height.toFloat())
                         else dp(if(palette.compactSize)156f else 170f)
                         val raw=downLevel+if(horizontalBar)(e.x-downX)/travel else (downY-e.y)/travel
                         val next=raw.coerceIn(0f,1f)
@@ -778,10 +778,10 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                     dragging=false; stretchTarget=0f; stretchUntil=0L; start()
                     
                     if(hasDragged && e.actionMasked==MotionEvent.ACTION_UP) {
-                        if(!palette.beta4Glass)shrinkToEdge()
+                        shrinkToEdge()
                         onAdjustmentFinished?.invoke()
                     }
-                    else if(!hasDragged && e.actionMasked==MotionEvent.ACTION_UP) {performClick();finishTap(e);onAdjustmentFinished?.invoke()}
+                    else if(!hasDragged && e.actionMasked==MotionEvent.ACTION_UP) {performClick();finishTap(e);if(palette.beta4Glass && !palette.keepFull)scheduleCompact(450L);onAdjustmentFinished?.invoke()}
                     else if(e.actionMasked==MotionEvent.ACTION_CANCEL){doubleTap.reset();onAdjustmentFinished?.invoke()}
                     return true
                 }

@@ -59,7 +59,7 @@ print('PASS: vsync touch readback and raw landscape preference guards present')
 
 # 0.9.23: temporary expansion and unified optical path.
 assert 'finishTemporaryExpansion()' in capsule
-assert 'if(temporaryExpansion && !palette.keepFull && !palette.beta4Glass)' in capsule
+assert 'if(temporaryExpansion && !palette.keepFull)' in capsule
 assert 'c.drawRoundRect(x-half,y,x+half,y+h' not in capsule
 assert 'displaceForPress(vis)' in capsule
 optics = (src / 'VolumeOptics.kt').read_text()
@@ -355,7 +355,7 @@ assert 'portraitLens.draw(c,capsule,wallpaper,settings' in activity
 assert 'portraitLens.draw(c,shape,rawShader,palette' in capsule
 assert 'cfg.safeGlass || source==null || !c.isHardwareAccelerated' in lens
 assert 'portraitLens.clear()' in capsule
-assert 'if(!palette.beta4Glass)shrinkToEdge()' in capsule
+assert 'scheduleCompact(850L)' in capsule and 'if(!palette.beta4Glass)shrinkToEdge()' not in capsule
 assert 'wideTouch=beta4 && dragging && !compactTouch' in capsule
 assert 'stretchUntil=if(overshoot==0f)0L else Long.MAX_VALUE' in capsule
 assert 'if(beta4 && !horizontal)' in exact
@@ -409,7 +409,7 @@ assert 'if(palette.shapedBar)ExactIosGeometry.shape' in capsule
 assert 'val heldTarget=if(palette.shapedBar' in capsule
 assert 'standardExactGroup->!editingExactLandscape() && (previewLandscape || settings.portraitBarStyle in 1..2)' in activity
 assert 'if(!p.getBoolean("portraitGlassV142",false))' in s
-assert 'keepFull=verticalGlass' in s and 'pressDepth=!verticalGlass' in s
+assert 'keepFull=verticalGlass && resolved.keepFull,thinFirst=verticalGlass && resolved.thinFirst' in s and 'pressDepth=!verticalGlass' in s
 assert 'portraitScale=settings.portraitScale' in module
 assert 'settings.copy(portraitScale=it+PanelSize.MIN)' in activity
 assert 'ExactIosGeometry.videoUnit' in activity and 'ExactIosGeometry.videoUnit' in module
@@ -435,12 +435,12 @@ for w,h in [(945,1710),(1080,1920),(1080,2112),(1440,2600),(730,760),(412,600)]:
             assert abs(w0*unit-expected)<1
         if w==945 and size==100:
             assert 284<=w0*unit<=286 and 882<=h0*unit<=890
-            assert 354<=(w0+11.4)*unit<=357
+            assert 303<=(w0+3.2)*unit<=306
         for hold in (0,.5,1,1.05):
             for pull in (-1,-.5,0,.5,1):
-                width=(w0+11.4*hold-abs(pull)*3.8)*unit
-                length=(h0+24*hold+abs(pull)*11.5)*unit
-                cx=(32+9.7*hold)*unit
+                width=(w0+3.2*hold-abs(pull)*2)*unit
+                length=(h0+8*hold+abs(pull)*6)*unit
+                cx=(32+2.3*hold)*unit
                 cy=max(sh/2-pull*7.5*unit,length/2+19*unit)
                 assert cx-width/2>=0 and cx+width/2<=sw
                 assert cy-length/2>=18.5*unit and cy+length/2<=sh

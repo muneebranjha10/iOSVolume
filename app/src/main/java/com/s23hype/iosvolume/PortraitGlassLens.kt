@@ -30,7 +30,7 @@ internal class PortraitGlassLens {
         // Let the lens leave the edge before fading the last sliver.
         val t=(reveal/.46f).coerceIn(0f,1f)
         val alpha=t*t*(3f-2f*t)
-        val radius=box.width()*.469f
+        val radius=box.width()*.495f
         try{
             val lens=effect ?: RuntimeShader(SOURCE).also{effect=it}
             lens.setInputShader("backdrop",source)
@@ -56,26 +56,26 @@ internal class PortraitGlassLens {
         if(q>0f && alpha>0f){
             val a=alpha*q*q*(3f-2f*q)
             val x=box.centerX()
-            val y=box.bottom-box.height()*.16f
-            val scale=box.width()*.0155f
+            val y=box.bottom-box.width()*.51f
+            val scale=box.width()*.0143f
             val line=box.bottom-box.height()*progress
             if(line>y-scale*15f){
                 val save=c.save()
                 c.clipRect(box.left,box.top,box.right,line)
-                speaker.drawStyled(c,x,y,scale,progress,Color.argb((130*a).toInt(),246,244,242),glyph,true)
+                speaker.drawStyled(c,x,y,scale,progress,Color.argb((116*a).toInt(),246,244,242),glyph,true)
                 c.restoreToCount(save)
             }
             if(line<y+scale*15f){
                 val save=c.save()
                 c.clipRect(box.left,line,box.right,box.bottom)
-                speaker.drawStyled(c,x,y,scale,progress,Color.argb((112*a).toInt(),67,59,53),glyph,true)
+                speaker.drawStyled(c,x,y,scale,progress,Color.argb((158*a).toInt(),74,74,79),glyph,true)
                 c.restoreToCount(save)
             }
         }
         return true
     }
 
-    private companion object {
+    companion object {
         // Glasmio 0.1.7, Copyright 2026 NEORUAA, Apache-2.0.
         // Adapted from GlassSdf.kt and NativeGlassRefraction.kt. Combined
         // kernels, canvas sampling, profile, volume composition and lighting

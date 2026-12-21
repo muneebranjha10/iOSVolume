@@ -13,7 +13,7 @@ internal class SpeakerGlyph {
         lineTo(-7.3f,-5f);close()
     }
     private val cut=Path().apply {
-        moveTo(-15f,-10f); lineTo(-11f,-14f); lineTo(14f,10f); lineTo(10f,14f); close()
+        moveTo(-15f,-10.7f); lineTo(-11.8f,-14f); lineTo(14f,10.7f); lineTo(10.8f,14f); close()
     }
     private fun drawRoute(c:Canvas,x:Float,y:Float,scale:Float,color:Int,icon:AudioGlyph){
         val save=c.save();c.translate(x,y);c.scale(scale,scale)
@@ -79,8 +79,8 @@ internal class SpeakerGlyph {
         p.color=color; p.style=Paint.Style.FILL
         if(muted) {
             val cs=c.save(); c.clipOutPath(cut); c.drawPath(body,p); c.restoreToCount(cs)
-            p.style=Paint.Style.STROKE; p.strokeWidth=2.6f; p.strokeCap=Paint.Cap.ROUND
-            c.drawLine(-12f,-11f,11f,11f,p)
+            p.style=Paint.Style.STROKE; p.strokeWidth=2.05f; p.strokeCap=Paint.Cap.ROUND
+            c.drawLine(-12.2f,-11.3f,11.3f,11.3f,p)
         } else {
             c.drawPath(body,p)
             p.style=Paint.Style.STROKE; p.strokeWidth=2.25f; p.strokeCap=Paint.Cap.ROUND

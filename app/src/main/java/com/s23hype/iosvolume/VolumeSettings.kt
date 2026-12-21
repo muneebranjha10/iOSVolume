@@ -50,7 +50,7 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
             blurRadiusDp=8,liquidBlur=false,safeGlass=verticalGlass && resolved.safeGlass,
             batteryGlass=false,bodyRefraction=true,fluidMotion=true,holdExpand=true,
             volumeTitle=true,pressDepth=!verticalGlass,darkRim=true,compactSize=false,customMotion=false,
-            keepFull=verticalGlass,thinFirst=false,motion=0,glowStyle=0,cyan=false,
+            keepFull=verticalGlass && resolved.keepFull,thinFirst=verticalGlass && resolved.thinFirst,motion=0,glowStyle=0,cyan=false,
             fillColor=if(verticalGlass)0xffffffff.toInt() else 0xfffaf8f3.toInt(),iconColor=0,glassTint=0,reflectionPercent=65,
             rimPercent=65,depthPercent=110,tintPercent=100,showPercent=false)
     }

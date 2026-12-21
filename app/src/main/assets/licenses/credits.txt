@@ -11,3 +11,4 @@ https://github.com/NEORUAA/Glasmio
 Portions of GlassSdf.kt and NativeGlassRefraction.kt are adapted in
 PortraitGlassLens.kt for the SystemUI backdrop, volume fill and rim.
 Apache 2.0 text is included in android_liquid_glass_apache.txt.
+SettingsLens in AmoledGlass.kt reuses these Glasmio functions for app surfaces and controls.
