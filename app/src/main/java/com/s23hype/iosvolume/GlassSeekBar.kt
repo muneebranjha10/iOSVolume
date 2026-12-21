@@ -98,8 +98,9 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         c.drawRoundRect(rim,radius,radius,paint)
         // Refract the slider's own colored gradient, then layer a clear
         // specular body. The GPU shader has the existing safe fallback.
-        val drawn=lens.draw(c,knob,radius,shader,true,205)
-        if(!drawn){paint.shader=null;paint.color=0xff7893b5.toInt();c.drawRoundRect(knob,radius,radius,paint)}
+        val drawn=lens.draw(c,knob,radius,shader,true,255)
+        if(drawn)return
+        paint.shader=null;paint.color=0xff7893b5.toInt();c.drawRoundRect(knob,radius,radius,paint)
         matrix.setScale(1f,knob.height());matrix.postTranslate(0f,knob.top)
         body.setLocalMatrix(matrix);paint.shader=body;paint.alpha=255
         c.drawRoundRect(knob,radius,radius,paint)

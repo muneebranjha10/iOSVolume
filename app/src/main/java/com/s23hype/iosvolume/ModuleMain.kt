@@ -1339,7 +1339,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             val optical=if(forMixer)appearance.resolvedMixerTheme==2 || (appearance.sliderTheme==2 && morphing) else appearance.sliderTheme==2
             val normalBlur=if(forMixer)appearance.resolvedMixerTheme!=2 || (appearance.sliderTheme!=2 && morphing) else appearance.sliderTheme!=2
             val landscapeHud=appearance.exactLandscapeMode
-            val needsBlur=if(landscapeHud)appearance.landscapeLiveBlur else normalBlur || (optical && ((appearance.liquidBlur && blurDp>0) || appearance.safeGlass))
+            val needsBlur=normalBlur || (optical && (appearance.safeGlass || (appearance.liquidBlur && blurDp>0)))
             // Capture enough neighboring pixels for the blur and stronger lens distortion.
             val baseMargin=if(morphing)32f else 18f
             val opticalMargin=if(optical){
@@ -1398,8 +1398,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                         if (closed || id != serial || !pending) {if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();return@post}
                         pending = false;main.removeCallbacks(captureTimeout)
                         if(captureBlocked() || installedLocked){if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();if(!installedLocked && !locked() && !closed && !closing)main.postDelayed(tick,150L);return@post}
-                        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2 ||
-                            (landscapeHud && needsBlur && (blurred==null || blurred===bitmap))) {
+                        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2) {
                             if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();retry();return@post
                         }
                         try {

@@ -582,7 +582,7 @@ class MainActivity : Activity() {
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
         header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
         header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.4.5-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.4.6-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -732,12 +732,12 @@ class MainActivity : Activity() {
         landscapeGlassGroup=landscapeExact
         exactLandscapeSwitch=Switch(this).apply{text=tr("Enable Exact Landscape Glass");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating){previewLandscape=true;update(settings.copy(exactLandscapeMode=checked))}}}
         landscapeExact.addView(exactLandscapeSwitch,LinearLayout.LayoutParams(-1,dp(54)))
-        landscapeExact.addView(text("Same height and opening/closing movement as the normal landscape bar. The track is live frosted glass; the entire filled region is a persistent optical lens.",12f,0xffaab7ca.toInt()))
-        landscapeExact.addView(text("Turn on both Live blur and Liquid fill to see the background bend inside the filled part. These controls affect landscape only.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(text("The track, fill and output button use the default portrait glass tint and a sharp backdrop.",12f,0xffaab7ca.toInt()))
+        landscapeExact.addView(text("Turn on both Live backdrop and Liquid fill to see the background bend inside the filled part. These controls affect landscape only.",12f,0xffaab7ca.toInt()))
         landscapeExact.addView(action("Advanced landscape lens"){showPage(6,true)},LinearLayout.LayoutParams(-1,dp(46)))
         landscapeExact.addView(action("Restore live Liquid Glass"){update(settings.copy(exactLandscapeMode=true,landscapeLiveBlur=true,landscapeLiquidFill=true,landscapeGlassIntensity=100,landscapeReflectionStrength=100))},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-        val glassHints=listOf("Blur the actual screen behind the outer bar.","Bend the background inside the filled portion only.","Show the separate audio output button on the right.","Show the small text beside the bar.","Show the current volume as a number inside the bar.")
-        listOf("Landscape live blur","Landscape liquid fill","Show floating output button","Show Volume / Slider label","Show volume number").forEachIndexed{i,name->
+        val glassHints=listOf("Sample the screen behind the landscape bar.","Bend the background inside the filled portion only.","Show the separate audio output button on the right.","Show the small text beside the bar.","Show the current volume as a number inside the bar.")
+        listOf("Landscape live backdrop","Landscape liquid fill","Show floating output button","Show Volume / Slider label","Show volume number").forEachIndexed{i,name->
             val toggle=Switch(this).apply{text=tr(name);setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(when(i){0->settings.copy(landscapeLiveBlur=checked);1->settings.copy(landscapeLiquidFill=checked);2->settings.copy(landscapeShowRouteButton=checked);3->settings.copy(landscapeShowLabel=checked);else->settings.copy(landscapeShowNumber=checked)})}}
             landscapeOptionSwitches.add(toggle);landscapeExact.addView(toggle,LinearLayout.LayoutParams(-1,dp(52)))
             landscapeExact.addView(text(glassHints[i],12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
@@ -920,7 +920,7 @@ class MainActivity : Activity() {
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.4.5-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.4.6-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})

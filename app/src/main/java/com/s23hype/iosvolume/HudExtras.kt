@@ -40,7 +40,7 @@ internal class IslandVolume {
         if(box.isEmpty)return
         val v=vis.coerceIn(0f,1f);val h=box.height();val radius=h*.5f
         p.style=Paint.Style.FILL;p.color=Color.argb((v*250f).toInt(),8,8,10)
-        if(!lens.draw(c,box,radius,source,(v*255).toInt(),1f,0x990c1020.toInt(),rim=.6f))c.drawRoundRect(box,radius,radius,p)
+        if(!lens.draw(c,box,radius,source,(v*255).toInt(),1f))c.drawRoundRect(box,radius,radius,p)
         val white=Color.argb((v*255f).toInt(),250,250,252)
         icon.drawStyled(c,box.left+h*.55f,box.centerY(),h/42f*.74f,level,white,glyph,animated)
         rail.set(box.left+h*1.05f,box.centerY()-h*.10f,box.right-h*.45f,box.centerY()+h*.10f)

@@ -250,7 +250,7 @@ internal class GlassMixerView(
         p.style=Paint.Style.FILL;p.color=Color.argb((a*.22f).toInt(),245,247,255)
         selectedTab.set(center-half/2,tabs.top,center+half/2,tabs.bottom)
         if(materialTheme!=2 || palette.safeGlass || !tabLens.draw(c,selectedTab,dp(14f),backdrop ?: blurredBackdrop,a,
-            palette.refractionPercent/100f,0x55394154,rim=.85f))c.drawRoundRect(selectedTab,dp(14f),dp(14f),p)
+            palette.refractionPercent/100f))c.drawRoundRect(selectedTab,dp(14f),dp(14f),p)
         text.textAlign=Paint.Align.CENTER;text.textSize=dp(12f);text.color=Color.argb(a,250,250,250)
         c.drawText("System",tabs.left+half*.5f,tabs.centerY()+dp(4f),text)
         c.drawText("Apps",tabs.left+half*1.5f,tabs.centerY()+dp(4f),text)
@@ -455,7 +455,7 @@ internal class GlassMixerView(
     private fun drawPanelMaterial(c:Canvas,r:RectF,rad:Float,theme:Int,opacity:Int,lens:LiquidMaterial){
         if(theme!=2 || !lens.draw(c,p,r,rad,backdrop ?: blurredBackdrop,opacity,0x301c2331,volumeOptics=true,heavy=heavyGlass,softSource=blurredBackdrop))
             GlassMaterial.surface(c,p,r,rad,if(theme==2 && !liquidBlur && !palette.safeGlass)backdrop ?: blurredBackdrop else blurredBackdrop ?: backdrop,theme,opacity,1f)
-        GlassMaterial.edge(c,p,r,rad,theme,opacity,d)
+        if(theme!=2 || palette.safeGlass)GlassMaterial.edge(c,p,r,rad,theme,opacity,d)
     }
     private fun prepareGeometry() {
         calculateLayout()
@@ -578,7 +578,7 @@ internal class GlassMixerView(
                 c.drawPath(fillPath,p)
                 liquid[i].particles(c,r,f,motionStyle,appear)
                 c.restoreToCount(clipped)
-                GlassMaterial.edge(c,p,r,rad,materialTheme,(appear*120*(if(i==0)a else 1f)).toInt(),d)
+                if(materialTheme!=2 || palette.safeGlass)GlassMaterial.edge(c,p,r,rad,materialTheme,(appear*120*(if(i==0)a else 1f)).toInt(),d)
                 val iy=if(i==0)mix(r.bottom-r.height()*.19f,r.bottom-r.width()*.49f,a) else r.bottom-r.width()*.49f
                 // Draw the symbol in both clipped regions for correct contrast at any volume.
                 val save=c.save();path.reset();path.addRoundRect(r,rad,rad,Path.Direction.CW);c.clipPath(path)
@@ -599,7 +599,7 @@ internal class GlassMixerView(
                 text.textAlign=Paint.Align.LEFT;text.textSize=dp(12f);text.color=Color.argb(alpha,245,245,247)
                 c.drawText("System",tr.left,r.top+dp(18f),text)
                 drawSliderMaterial(c,p,tr,tr.height()/2,alpha,trackLenses[4])
-                GlassMaterial.edge(c,p,tr,tr.height()/2,materialTheme,alpha,d)
+                if(materialTheme!=2 || palette.safeGlass)GlassMaterial.edge(c,p,tr,tr.height()/2,materialTheme,alpha,d)
                 val clipped=c.save();path.reset();path.addRoundRect(tr,tr.height()/2,tr.height()/2,Path.Direction.CW);c.clipPath(path)
                 p.color=VolumePalette.alpha(palette.fillColor,alpha);if(f>.001f)c.drawRoundRect(tr.left,tr.top,tr.left+tr.width()*f,tr.bottom,tr.height()/2,tr.height()/2,p)
                 c.restoreToCount(clipped)
@@ -656,7 +656,7 @@ internal class GlassMixerView(
         val dark=VolumePalette.filledIcon(palette,alpha)
         val e=c.save();c.clipOutPath(fill);drawIcon(c,if(i==5)8 else i,x,y,light,scale);c.restoreToCount(e)
         val v=c.save();c.clipPath(fill);drawIcon(c,if(i==5)8 else i,x,y,dark,scale);c.restoreToCount(v)
-        c.restoreToCount(saved);GlassMaterial.edge(c,p,r,rad,materialTheme,alpha,d)
+        c.restoreToCount(saved);if(materialTheme!=2 || palette.safeGlass)GlassMaterial.edge(c,p,r,rad,materialTheme,alpha,d)
     }
     private var audioGlyph=AudioGlyph.SPEAKER
     fun setAudioGlyph(icon:AudioGlyph){if(audioGlyph!=icon){audioGlyph=icon;invalidate()}}

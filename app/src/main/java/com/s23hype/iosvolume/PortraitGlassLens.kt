@@ -2,11 +2,8 @@ package com.s23hype.iosvolume
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.RuntimeShader
 import android.graphics.Shader
-import android.util.Log
 
 /**
  * One pass for the vertical HUD and the settings preview. Coordinates are in
@@ -14,44 +11,20 @@ import android.util.Log
  * Do not keep a second copy of the captured bitmap or its local matrix.
  */
 internal class PortraitGlassLens {
-    private val paint=Paint()
-    private var effect:RuntimeShader?=null
-    private var failed=false
     private var nativeLens=GlasmioLens()
-
-    fun clear(){
-        paint.shader=null
-        effect=null
-        nativeLens=GlasmioLens()
-    }
+    fun clear(){nativeLens=GlasmioLens()}
 
     fun draw(c:Canvas,box:RectF,source:Shader?,cfg:VolumeSettings,volume:Float,
              expansion:Float,reveal:Float,held:Float,speaker:SpeakerGlyph,glyph:AudioGlyph):Boolean{
-        if(failed || cfg.safeGlass || source==null || !c.isHardwareAccelerated || box.isEmpty)return false
+        if(cfg.safeGlass || source==null || !c.isHardwareAccelerated || box.isEmpty)return false
         val progress=volume.coerceIn(0f,1f)
         // Let the lens leave the edge before fading the last sliver.
         val t=(reveal/.46f).coerceIn(0f,1f)
         val alpha=t*t*(3f-2f*t)
         val radius=box.width()*.495f
-        try{
-            val lens=effect ?: RuntimeShader(SOURCE).also{effect=it}
-            val input=nativeLens.bind(box,radius,source,cfg.refractionPercent.coerceIn(0,200)*.01f)
-            lens.setInputShader("backdrop",input)
-            lens.setFloatUniform("origin",box.left,box.top)
-            lens.setFloatUniform("size",box.width(),box.height())
-            lens.setFloatUniform("cornerRadii",radius,radius,radius,radius)
-            lens.setFloatUniform("level",progress)
-            lens.setFloatUniform("opacity",alpha)
-            lens.setFloatUniform("held",held.coerceIn(0f,1f))
-            lens.setFloatUniform("economy",if(cfg.extra(HudExtras.ECO))1f else 0f)
-            paint.shader=lens
-            c.drawRect(box.left-1f,box.top-1f,box.right+1f,box.bottom+1f,paint)
-        }catch(e:RuntimeException){
-            failed=true
-            clear()
-            Log.w("iOSVolume","Vertical glass unavailable, using existing material",e)
-            return false
-        }
+        if(!nativeLens.draw(c,box,radius,source,(alpha*255f+.5f).toInt(),
+                cfg.refractionPercent.coerceIn(0,200)*.01f,held=held,level=progress,
+                economy=cfg.extra(HudExtras.ECO)))return false
         // Split the glyph on the same waterline as the shader. No threshold
         // change in color when the fill moves through the middle of the glyph.
         val q=((expansion-.35f)/.65f).coerceIn(0f,1f)
@@ -162,7 +135,7 @@ half4 main(float2 xy) {
     float coverage = edgeCoverage * mix(opacity,1.0,filled);
     float2 n = field.yz;
     float depth = max(-sd, 0.0);
-    float px = max(0.7, size.x / 110.0);
+    float px = max(0.7, min(size.x,size.y) / 110.0);
     float3 color = float3(1.0);
     if (filled < 1.0) {
         float3 scene = float3(nativeGlassSample(pos,0.0).rgb);

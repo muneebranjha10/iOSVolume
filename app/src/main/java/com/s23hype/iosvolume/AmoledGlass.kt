@@ -63,7 +63,8 @@ private class GlassCard(private val density: Float, private val radiusDp: Float,
         if (rect.isEmpty) return
         val radius = (radiusDp*density).coerceAtMost(min(rect.width(),rect.height())*.5f)
         paint.color = Color.WHITE;paint.alpha=opacity;paint.colorFilter=filter;paint.style=Paint.Style.FILL
-        if(filter!=null || !lens.draw(canvas,rect,radius,body,raised,opacity)){paint.shader=body;canvas.drawRoundRect(rect,radius,radius,paint)}
+        if(filter==null && lens.draw(canvas,rect,radius,body,raised,opacity))return
+        paint.shader=body;canvas.drawRoundRect(rect,radius,radius,paint)
         paint.shader=sheen;canvas.drawRoundRect(rect,radius,radius,paint)
         if(!rim.isEmpty){
             paint.shader=edge;paint.style=Paint.Style.STROKE;paint.strokeWidth=density*.85f
@@ -107,7 +108,7 @@ internal class GlassHero(context: Context): View(context) {
         r.set(x-w/2,y-h/2,x+w/2,y+h/2);val rad=w/2
         p.shader=null;p.color=0x99000000.toInt()
         c.drawRoundRect(r.left+2,r.top+4,r.right+2,r.bottom+4,rad,rad,p)
-        if(!lens.draw(c,r,rad,source,true,235)){
+        if(!lens.draw(c,r,rad,source,true,255)){
             p.color=Color.WHITE;p.shader=source;c.drawRoundRect(r,rad,rad,p);p.shader=null
         }
         clip.reset();clip.addRoundRect(r,rad,rad,Path.Direction.CW)
@@ -152,6 +153,5 @@ internal class GlassMenuIcon(context:Context,private val page:Int):View(context)
 internal class SettingsLens {
     private val lens=GlasmioLens()
     fun draw(c:Canvas,box:RectF,r:Float,source:Shader?,raised:Boolean,alpha:Int=255)=
-        lens.draw(c,box,r,source,if(raised)alpha else alpha*85/100,
-            if(raised)1f else .8f,0x151f365f,rim=if(raised).95f else .6f)
+        lens.draw(c,box,r,source,alpha,if(raised)1f else .8f)
 }

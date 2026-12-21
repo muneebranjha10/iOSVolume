@@ -100,9 +100,8 @@ internal class LiquidMaterial(private val density:Float){
         val actualTint=if(volumeOptics)VolumePalette.tint(palette,tint)else tint
         // Refraction is still applied to the softened source; the glass rim stays sharp.
         val opticalSource=if(volumeOptics && blurGlass)softSource ?: source else source
-        if(glasmio.draw(c,r,rad,opticalSource,opacity,refraction,actualTint,
-                palette.depthPercent/100f,heavy && !palette.extra(HudExtras.ECO),
-                (palette.rimPercent+palette.reflectionPercent)/200f))return true
+        if(glasmio.draw(c,r,rad,opticalSource,opacity,refraction,depth=palette.depthPercent/100f,
+                economy=palette.extra(HudExtras.ECO)))return true
         if(volumeOptics && fast.draw(c,p,r,rad,opticalSource,opacity,actualTint,heavy,refraction,palette.reflectionPercent/100f,palette.rimPercent/100f,palette.depthPercent/100f,hud,hud && palette.bodyRefraction,hud && palette.darkRim))return true
         // Never silently substitute the legacy multi-region lens for the unified HUD.
         if(hud && palette.bodyRefraction)return false

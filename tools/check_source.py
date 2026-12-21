@@ -175,7 +175,7 @@ assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
 assert 'LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)' in module
 assert 'if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0)' in module
 assert 'showSystemOutputSwitcher()' in module
-assert 'if(landscapeHud)appearance.landscapeLiveBlur' in module
+assert 'val needsBlur=normalBlur ||' in module and 'maxOf(32,resolved.blurRadiusDp)' not in s
 assert 'landscapeGlass.draw(c,RectF(slot)' in activity
 print('PASS: optional landscape-only glass profile, shared renderer, route action and capture guard')
 
@@ -228,8 +228,8 @@ full=(src/'LandscapeFullGlass.kt').read_text()
 blur_source=(src/'SoftBackdropBlur.kt').read_text()
 assert 'FULL_LIQUID_GLASS_AGSL' in full and 'uLiquidAmount",1f' in full and 'capWarp' in full
 assert 'sharp.copy(Bitmap.Config.ARGB_8888,false)' in blur_source
-assert 'bg=if(cfg.landscapeLiveBlur)blurred else null' in land
-assert 'landscapeHud && needsBlur && (blurred==null || blurred===bitmap)' in module
+assert land.count('bg=if(cfg.landscapeLiveBlur)sharp ?: blurred else null')==2
+assert 'landscapeHud && needsBlur && (blurred==null || blurred===bitmap)' not in module
 assert 'HorizontalHudMotion.shape(track' in land
 print('PASS: hardware capture conversion, true frosted track, persistent optical fill and shared motion')
 
@@ -361,14 +361,16 @@ assert 'stretchUntil=if(overshoot==0f)0L else Long.MAX_VALUE' in capsule
 assert 'if(beta4 && !horizontal)' in exact
 assert 'slotH*.5f-elastic*7.5f*unit' in exact
 uniforms = set(re.findall(r'uniform \w+ (\w+);', lens))
-bindings = set(re.findall(r'lens.set(?:FloatUniform|InputShader)\("(\w+)"', lens))
+adapter=(src/"GlasmioLens.kt").read_text()
+bindings = set(re.findall(r'lens.set(?:FloatUniform|InputShader)\("(\w+)"', adapter))
 assert uniforms == bindings, (uniforms, bindings)
 native=(src/'GlasmioSource.kt').read_text()
 adapter=(src/'GlasmioLens.kt').read_text()
 assert 'nativeGlassDisplacement(sd,' in native and 'nativeGlassAberrate(coordinate +' in native
 assert 'band < 7' in native and 'nativeGlassRefractionWeight(sd,' in native
-assert 'RuntimeShader(GLASMIO_LENS)' in adapter and 'nativeLens.bind(' in lens
-assert set(re.findall(r'uniform \w+ (\w+);',native)) == set(re.findall(r'set(?:FloatUniform|InputShader)\("(\w+)"',adapter))-{'offset','backdrop'}
+assert 'RuntimeShader(GLASMIO_LENS)' in adapter and 'nativeLens.draw(' in lens
+assert 'RuntimeShader(PortraitGlassLens.SOURCE)' in adapter and 'Color.alpha(tint)' not in adapter
+assert set(re.findall(r'uniform \w+ (\w+);',native)) == set(re.findall(r'set(?:FloatUniform|InputShader)\("(\w+)"',adapter.split('private val finish')[0]))-{'offset','backdrop'}
 assert 'tabLens.draw(' in mixer and 'lens?.draw(' in mixer and 'appLenses[index]' in mixer
 assert 'glasmio.draw(' in (src/'GlassMaterial.kt').read_text()
 assert 'GlasmioLens()' in (src/'AmoledGlass.kt').read_text() and 'GlasmioLens()' in (src/'HudExtras.kt').read_text()

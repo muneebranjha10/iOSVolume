@@ -238,7 +238,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
             val cx=if(horizontalLayout)rect.left+rect.height()*.55f else rect.centerX()
             iconRect.set(cx-size/2,cy-size/2,cx+size/2,cy+size/2)
             p.color=Color.WHITE;p.alpha=rowAlpha;p.colorFilter=iconTint;c.drawBitmap(row.item.icon,null,iconRect,p);p.colorFilter=null;c.restoreToCount(save)
-            GlassMaterial.edge(c,p,rect,rad,materialTheme,rowAlpha,host.resources.displayMetrics.density)
+            if(materialTheme!=2)GlassMaterial.edge(c,p,rect,rad,materialTheme,rowAlpha,host.resources.displayMetrics.density)
             if(horizontalLayout)continue
             text.textSize=dp(11f);text.color=Color.argb(rowAlpha,250,250,250);c.drawText("${(row.target*100).roundToInt()}%",slot.centerX(),slot.top-dp(10f),text)
             text.textSize=dp(10f)

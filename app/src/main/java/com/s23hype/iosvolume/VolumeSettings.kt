@@ -39,9 +39,9 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
             holdExpand=false,volumeTheme=resolved.sliderTheme,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,pressDepth=false)
         if(landscape && resolved.exactLandscapeMode)return resolved.copy(
             horizontalBar=true,portraitLandscape=false,exactIosBar=false,landscapeX=if(resolved.landscapeX<0f).5f else resolved.landscapeX,
-            keepFull=true,thinFirst=false,holdExpand=false,volumeTheme=2,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,liquidBlur=resolved.landscapeLiveBlur,
+            keepFull=true,thinFirst=false,holdExpand=false,volumeTheme=2,matchMixer=false,mixerTheme=resolved.resolvedMixerTheme,liquidBlur=false,
             landscapeShowSpeaker=true,
-            blurRadiusDp=if(resolved.landscapeLiveBlur)maxOf(32,resolved.blurRadiusDp) else 0,bodyRefraction=false)
+            blurRadiusDp=resolved.blurRadiusDp,bodyRefraction=false)
         if(!resolved.shapedBar)return resolved
         // Reference profile is transient: never save these overrides to user preferences.
         val verticalGlass=resolved.defaultPortrait || (!resolved.horizontalBar && resolved.exactMaterial==0)
@@ -83,6 +83,9 @@ internal data class VolumeSettings(val right: Boolean = false, val height: Float
                     .putInt("mixerTheme",2).putBoolean("matchMixer",false)
                     .putBoolean("landscapeLiquidFill",true).putBoolean("landscapeLiveBlur",true)
                     .putBoolean("exactLandscapeMode",true).apply()
+            }
+            if(!p.getBoolean("clearGlass146",false)){
+                p.edit().putBoolean("clearGlass146",true).putBoolean("liquidBlur",false).apply()
             }
             // Versions 1.1.5–1.1.8 forced route and number on and label off.
             // Start the newly independent controls with that visible appearance.
