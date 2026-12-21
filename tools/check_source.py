@@ -95,7 +95,7 @@ print('PASS: independent portrait horizontal style and position guards present')
 
 # Animation Studio settings and actual renderer wiring.
 assert 'val customMotion:Boolean=false' in fields
-assert 'pageGroups[6]=mutableListOf(studio,advanced,advancedLens,motionPresets)' in activity
+assert 'pageGroups[3]=mutableListOf(position,portraitLayout,landscapeExact,behavior)' in activity
 assert 'motionSandbox=CapsuleView' in activity
 for key in ["openSpeed","closeSpeed","expandSpeed","shrinkSpeed","fillSpeed","springDamping","stretchSpeed","stretchAmount","waveAmount","pressAmount"]:
     assert 'val '+key+':Int=100' in fields
@@ -339,7 +339,9 @@ assert all(len(value.split('|'))==24 and all(value.split('|')) for _,value in wo
 locale_tags=[node.attrib['{http://schemas.android.com/apk/res/android}name'] for node in ET.parse(root/'app/src/main/res/xml/locales_config.xml').getroot()]
 assert set(locale_tags)==set(old_tags+new_tags) and len(locale_tags)==51
 assert len(set(tag.split('-')[0] for tag in locale_tags))==50
-assert 'pageGroups[7]=mutableListOf(featureProfiles)' in activity
+assert all(f'pageGroups[{i}]=' not in activity for i in (1,2,6,7))
+entries=activity.split('val entries=listOf(')[1].split('entries.forEach')[0]
+assert entries.count('Triple(')==3 and all(f'"{title}"' in entries for title in ('Volume bar','Mixer','About'))
 assert 'featureHints[i]' in activity and 'glassHints[i]' in activity and 'lensHints[i]' in activity
 assert 'MediaMuteMemory.max==maxVolume' in module and 'if(readLevel()==0)' in module
 assert 'applied.landscapeDepth!=settings.landscapeDepth' in module
@@ -482,9 +484,9 @@ assert 'if(palette.defaultPortrait)width>0 && height>0' in capsule
 assert 't<.14f->if(settings.thinFirst)smooth(t/.14f) else 1f' in activity
 assert 'mix(RAIL_WIDTH,NORMAL_WIDTH,e)' in exact and 'mix(RAIL_LENGTH,NORMAL_LENGTH,e)' in exact
 rw,rh=constant('RAIL_WIDTH'),constant('RAIL_LENGTH')
-assert (rw,rh)==(5,100)
+assert (rw,rh)==(5,139)
 for size in range(30,116):
     u=945*fraction/w0*size/100
-    assert 0 < (rw-1)*u < rw*u < 8*u and 0 < rh*u < 139*u
+    assert 0 < (rw-1)*u < rw*u < 8*u and 0 < rh*u < h0*u
     assert (8.8-rw/2)*u>0 and (8.8+rw/2)*u<sw0*u
 print('PASS: startup selection, pre-handoff callbacks, reopening, size floor and compact geometry')

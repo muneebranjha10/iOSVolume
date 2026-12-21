@@ -169,7 +169,7 @@ class MainActivity : Activity() {
     private lateinit var footer:View
     private val pageGroups=linkedMapOf<Int,MutableList<View>>()
     private var currentPage=0
-    private val pageNames=listOf("Overview","Appearance","Colors & lighting","Layout & motion","Volume controls","About","Animation studio","Extra features")
+    private val pageNames=mapOf(0 to "Overview",3 to "Volume bar",4 to "Mixer",5 to "About")
     private lateinit var atmosphere: SettingsAtmosphere
     private val panels=mutableListOf<LinearLayout>()
     private val glassViews=mutableListOf<View>()
@@ -311,7 +311,7 @@ class MainActivity : Activity() {
         showModes.isChecked=settings.showSoundModes
         mediaDuringCalls.isChecked=settings.mediaDuringCalls
         lockscreenBar.isChecked=settings.lockscreenBar
-        chooseApps.isEnabled=settings.appVolume
+        chooseApps.visibility=if(settings.appVolume)View.VISIBLE else View.GONE
         chooseApps.alpha=if(settings.appVolume)1f else .45f
         chooseApps.text="${tr("Choose apps")} · ${settings.appPackages.size}"
         preview.applySettings(previewConfig.copy(thinFirst=previewConfig.thinFirst && !previewConfig.keepFull),animate,previewLandscape)
@@ -448,14 +448,14 @@ class MainActivity : Activity() {
         group.elevation=0f
         body.addView(group,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(15)})
         group.addView(text(title,20f,Color.WHITE,true).apply{letterSpacing=-.025f},LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
-        val help=FeatureHelp.help(this,title)
+        val help=if(title=="Individual app volume")FeatureHelp.help(this,title) else ""
         if(help.isNotEmpty())group.addView(text(help,13f,0xffb6c1d2.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         return group
     }
     private fun shape(color:Int,radius:Int=20,stroke:Int=0):GradientDrawable=GradientDrawable().apply{
         setColor(color);cornerRadius=dp(radius).toFloat();if(stroke!=0)setStroke(dp(1),stroke)
     }
-    private fun menuRow(title:String,subtitle:String,symbol:String,page:Int):View{
+    private fun menuRow(title:String,subtitle:String,page:Int):View{
         val line=LinearLayout(this).apply{
             orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(15),dp(13),dp(15),dp(13))
             background=AmoledGlass.ripple(context,24f)
@@ -472,7 +472,7 @@ class MainActivity : Activity() {
     }
     private fun showPage(page:Int,animate:Boolean){
         if(exiting || isDestroyed)return
-        val target=page.coerceIn(0,pageNames.lastIndex)
+        val target=page.takeIf{it in pageNames} ?: 0
         if(pendingPage==target)return
         val token=++navigationSerial
         pendingPage=null
@@ -496,9 +496,9 @@ class MainActivity : Activity() {
     }
     private fun commitPage(page:Int,animate:Boolean){
         val previous=currentPage
-        currentPage=page.coerceIn(0,pageNames.lastIndex)
+        currentPage=page.takeIf{it in pageNames} ?: 0
         val token=++pageSerial
-        pageTitle.text=if(currentPage==0)"iOSVolume" else tr(pageNames[currentPage])
+        pageTitle.text=if(currentPage==0)"iOSVolume" else tr(pageNames.getValue(currentPage))
         backButton.visibility=if(currentPage==0)View.INVISIBLE else View.VISIBLE
         hero.visibility=if(currentPage==0)View.VISIBLE else View.GONE
         menu.visibility=if(currentPage==0)View.VISIBLE else View.GONE
@@ -579,19 +579,21 @@ class MainActivity : Activity() {
         },LinearLayout.LayoutParams(dp(44),dp(44)))
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(20),dp(8),dp(20),dp(22));background=AmoledGlass.card(context,32f,true)}
-        header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(164)))
-        header.addView(text("iOSVolume",34f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.045f},LinearLayout.LayoutParams(-1,-2))
-        header.addView(text("Make it yours",15f,0xffc7c7d0.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(6),0,0)})
-        header.addView(text("1.4.8-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(122)))
+        header.addView(text("1.4.9-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         body.addView(menu,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(17)})
-        val entries=listOf(Triple("Appearance","Glass, blur and refraction","◈"),Triple("Colors & lighting","Fill, icons and edge glow","◉"),Triple("Layout & motion","Position, preview and animation","≋"),Triple("Volume controls","Mixer, calls and individual apps","☷"),Triple("About","Privacy information","ⓘ"),Triple("Animation studio","Advanced spring and motion controls","↝"),Triple("Extra features","Gestures, speaker animations and battery options","✦"))
-        listOf(2,0,6,3,1,5,4).forEach{i->val item=entries[i];menu.addView(menuRow(item.first,item.second,item.third,i+1),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)})}
-        menu.addView(action("Start here: choose your volume bar"){
-            showPage(3,true)
-        },0,LinearLayout.LayoutParams(-1,dp(54)).apply{bottomMargin=dp(12)})
+        val entries=listOf(
+            Triple(3,"Volume bar","Size, position and timing"),
+            Triple(4,"Mixer","Sound modes and app volume"),
+            Triple(5,"About","Language, privacy and licenses")
+        )
+        entries.forEach{(page,title,subtitle)->
+            menu.addView(menuRow(title,subtitle,page),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)})
+        }
+
         val appearance=section("Default material")
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
         appearance.addView(themeChoice,LinearLayout.LayoutParams(-1,dp(48)))
@@ -668,7 +670,7 @@ class MainActivity : Activity() {
         previewLandscape=savedInstanceState?.getBoolean("preview_landscape") ?: (resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
         previewOrientation=GlassChoice(this,listOf("Portrait","Landscape")){if(!updating){previewLandscape=it==1;render(false)}}
         position.addView(previewOrientation,LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
-        position.addView(text("Choose which orientation to edit. Only that orientation's style controls are shown below.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2))
+        position.addView(text("Drag the bar to move it.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2))
         preview=PositionPreview(this){next->
             val changed=if(!previewSettings().horizontalBar)settings.copy(right=next.right,height=next.height)
             else if(previewLandscape)settings.copy(landscapeX=next.landscapeX,landscapeY=next.landscapeY)
@@ -913,31 +915,43 @@ class MainActivity : Activity() {
         visibility.addView(text("System volume stays horizontal below the capsules. Hidden controls reduce the panel size.",12f,0xffaab7ca.toInt()))
         val apps=section("Individual app volume")
         appsEnabled=Switch(this).apply{
-            text=tr("Enable app volume");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(appVolume=checked))}
+            text=tr("Enable app volume");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(appVolume=checked,showMixerTabs=checked || settings.showMixerTabs))}
         }
         apps.addView(appsEnabled,LinearLayout.LayoutParams(-1,dp(48)))
         chooseApps=action("Choose apps"){pickApps()}
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.4.8-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.4.9-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         about.addView(action("Open source licenses"){showLicenses()},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         footer=text("Made by s23_hype",11f,0xffaab7ca.toInt()).apply{gravity=Gravity.CENTER}
         body.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(20)})
-        pageGroups[1]=mutableListOf(appearance,volumeAppearance,presets,optics)
-        pageGroups[2]=mutableListOf(colors,lighting)
-        pageGroups[3]=mutableListOf(position,portraitLayout,landscapeLayout,landscapeExact,behavior,exact,ios,animations)
-        pageGroups[7]=mutableListOf(featureProfiles)
+        // Keep stable page IDs for restored activities. Only attach everyday controls.
+        fun essentials(group:LinearLayout,title:String,vararg rows:View){
+            group.removeAllViews()
+            group.addView(text(title,20f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+            for(row in rows){
+                (row.parent as? android.view.ViewGroup)?.removeView(row)
+                group.addView(row)
+            }
+        }
+        essentials(portraitLayout,"Startup",startup,keepFull)
+        essentials(landscapeExact,"Landscape",landscapeOptionSwitches[2],landscapeOptionSwitches[4])
+        essentials(behavior,"Timing & feedback",text("Panel visibility time",13f,0xffc7d1df.toInt()),
+            hudDuration,stepHaptics,lockscreenBar,
+            text("Live screen sampling and the mixer stay off while locked.",12f,0xffaab7ca.toInt()))
+        essentials(visibility,"Mixer controls",showSystem,showModes,mediaDuringCalls,callHint)
+        pageGroups[3]=mutableListOf(position,portraitLayout,landscapeExact,behavior)
         pageGroups[4]=mutableListOf(visibility,apps)
         pageGroups[5]=mutableListOf(about)
-        pageGroups[6]=mutableListOf(studio,advanced,advancedLens,motionPresets)
-        // Keep a single view instance for each setting; move call and cyan controls into their relevant menus.
-        behavior.removeView(cyan);colors.addView(cyan,LinearLayout.LayoutParams(-1,dp(48)))
-        behavior.removeView(mediaDuringCalls);visibility.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
-        behavior.removeView(callHint);visibility.addView(callHint,LinearLayout.LayoutParams(-1,-2))
+        val activePanels=pageGroups.values.flatten().toSet()
+        panels.filterNot{it in activePanels}.forEach{body.removeView(it);glassViews.remove(it)}
+        panels.retainAll{it in activePanels}
+        body.removeView(behavior)
+        body.addView(behavior,body.indexOfChild(landscapeExact)+1)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0 || pendingPage!=null)showPage(0,true)else finish()}
         for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
             glassViews.add(choice)

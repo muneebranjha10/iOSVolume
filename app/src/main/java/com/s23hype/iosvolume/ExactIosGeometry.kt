@@ -22,7 +22,7 @@ internal object ExactIosGeometry {
     const val HELD_WIDTH=58f
     const val HELD_LENGTH=167f
     const val RAIL_WIDTH=5f
-    const val RAIL_LENGTH=100f
+    const val RAIL_LENGTH=139f
     const val GLASS_HELD_LENGTH=151f
     // The 1080 x 1920 Blue Glass render uses 4.44 * 1920 / 1204
     // pixels per model unit. Do not cap this at Android display density.
