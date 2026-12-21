@@ -598,12 +598,6 @@ class MainActivity : Activity() {
             menu.addView(menuRow(title,subtitle,page),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)})
         }
 
-        menu.addView(text("Open source licenses", 13f, 0xffaab7ca.toInt()).apply {
-            gravity = Gravity.CENTER
-            minimumHeight = dp(48)
-            isFocusable = true
-            setOnClickListener { showLicenses() }
-        }, LinearLayout.LayoutParams(-1, -2))
         val appearance=section("Default material")
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
         appearance.addView(themeChoice,LinearLayout.LayoutParams(-1,dp(48)))
@@ -990,16 +984,6 @@ class MainActivity : Activity() {
         }
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putInt("menu_page",currentPage);outState.putBoolean("preview_landscape",previewLandscape);super.onSaveInstanceState(outState)}
-    private fun showLicenses(){
-        val credits=runCatching{assets.open("licenses/credits.txt").bufferedReader().use{it.readText()}}.getOrDefault("See the source repository for licenses.")
-        android.app.AlertDialog.Builder(this,R.style.GlassMotionAlertDialog).setTitle(tr("Open source licenses")).setMessage(credits).setPositiveButton(tr("Close"),null)
-            .setNeutralButton("GPLv3"){_,_->licenseText("GPLv3","licenses/gpl-3.0.txt")}
-            .setNegativeButton(tr("Apache 2.0")){_,_->licenseText("Apache 2.0","licenses/android_liquid_glass_apache.txt")}.show()
-    }
-    private fun licenseText(title:String,path:String){
-        val content=runCatching{assets.open(path).bufferedReader().use{it.readText()}}.getOrDefault("See the source repository.")
-        android.app.AlertDialog.Builder(this,R.style.GlassMotionAlertDialog).setTitle(title).setMessage(content).setPositiveButton(tr("Close"),null).show()
-    }
     override fun finish(){
         if(exiting)return
         exiting=true;navigationSerial++;pendingPage=null
