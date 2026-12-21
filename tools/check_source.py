@@ -470,3 +470,21 @@ assert 'cfg.landscapeRefraction/100f*(1f+.065f*touch)' in land
 assert 'morphEnergy' not in land.split('val nativeDrawn=')[1].split('val primary=')[0]
 assert 'landscapeDepth:Int=100' in fields and 'landscapeRefraction:Int=100' in fields
 print('PASS: comparison video tint, mixer radius and depth, hold-only landscape refraction')
+
+# OEM key events must not select the initial pose or reuse a closing rail.
+assert 'capsule?.open(settings.thinFirst)' in module and 'subsequentKey' not in module
+assert 'capsule?.reopenForKey(settings.thinFirst)' in module
+assert 'if(!committed || closing)return' in module.split('private fun markSubsequentKey()')[1].split('private fun keepHudForKey')[0]
+assert 'capsule?.shrinkForKey()' in module and 'SystemClock.uptimeMillis()<compactAt' in capsule
+assert 'scheduleCompact(850L)' in capsule.split('fun markHandedOff()')[1].split('fun open(')[0]
+assert 'compactMode=thinFirst && !palette.keepFull' in capsule
+assert 'if(palette.defaultPortrait)width>0 && height>0' in capsule
+assert 't<.14f->if(settings.thinFirst)smooth(t/.14f) else 1f' in activity
+assert 'mix(RAIL_WIDTH,NORMAL_WIDTH,e)' in exact and 'mix(RAIL_LENGTH,NORMAL_LENGTH,e)' in exact
+rw,rh=constant('RAIL_WIDTH'),constant('RAIL_LENGTH')
+assert (rw,rh)==(5,100)
+for size in range(30,116):
+    u=945*fraction/w0*size/100
+    assert 0 < (rw-1)*u < rw*u < 8*u and 0 < rh*u < 139*u
+    assert (8.8-rw/2)*u>0 and (8.8+rw/2)*u<sw0*u
+print('PASS: startup selection, pre-handoff callbacks, reopening, size floor and compact geometry')

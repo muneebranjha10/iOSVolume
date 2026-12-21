@@ -429,12 +429,13 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private var lastNativeState:Any?=null
     private var firstControllerAt=0L
     private var controllerAt=0L
-    private var subsequentKey=false
     private fun markSubsequentKey() {
-        subsequentKey=true
+        // The OEM dialog can report DOWN, controller and level callbacks
+        // for the same key before its first visible frame.
+        if(!committed || closing)return
         pressCount=2
         if(mixer==null && capsule?.touchInProgress()!=true){
-            capsule?.shrinkToEdge()
+            capsule?.shrinkForKey()
             capsule?.pulseAtLimit()
         }
     }
@@ -677,7 +678,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                         syncLockSide(root)
                     }
                     entranceStarted=true
-                    capsule?.open(settings.thinFirst || subsequentKey)
+                    capsule?.open(settings.thinFirst)
                 }
                 ready || installedLocked
             }
@@ -1479,7 +1480,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             }
         }
         v.onExpandedByTouch = {
-            pressCount = 1; burst.reset();subsequentKey=false
+            pressCount = 1; burst.reset()
             firstNativeDown=SystemClock.uptimeMillis();nativeDown=false;nativeRelease=false
             firstControllerAt=SystemClock.uptimeMillis()
             ownDismissAfterMixer=true
@@ -1692,7 +1693,10 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         if(!closing || !committed || closed || nativeExit)return
         closing=false
         main.removeCallbacks(finishDismiss)
-        capsule?.reopen()
+        firstNativeDown=0L;nativeDown=false;nativeRelease=false
+        firstControllerAt=0L;controllerAt=0L;lastNativeEvent=0L
+        committedAt=SystemClock.uptimeMillis()
+        capsule?.reopenForKey(settings.thinFirst)
         ownDismissAfterMixer=true
         resetCapture()
         main.removeCallbacks(sampleVolume);main.post(sampleVolume)

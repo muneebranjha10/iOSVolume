@@ -21,6 +21,8 @@ internal object ExactIosGeometry {
     const val THIN_LENGTH=139f
     const val HELD_WIDTH=58f
     const val HELD_LENGTH=167f
+    const val RAIL_WIDTH=5f
+    const val RAIL_LENGTH=100f
     const val GLASS_HELD_LENGTH=151f
     // The 1080 x 1920 Blue Glass render uses 4.44 * 1920 / 1204
     // pixels per model unit. Do not cap this at Android display density.
@@ -43,8 +45,8 @@ internal object ExactIosGeometry {
             val unit=portraitUnit(slotW,slotH)
             val hold=held.coerceIn(0f,1.05f)*e
             val pull=abs(elastic)
-            val w=(mix(THIN_WIDTH,NORMAL_WIDTH,e)+3.2f*hold-pull*mix(1f,2f,e))*unit*mix(.91f,1f,v)
-            val length=(mix(THIN_LENGTH,NORMAL_LENGTH,e)+(GLASS_HELD_LENGTH-NORMAL_LENGTH)*hold+pull*mix(5f,6f,e))*unit*mix(.92f,1f,v)
+            val w=(mix(RAIL_WIDTH,NORMAL_WIDTH,e)+3.2f*hold-pull*mix(1f,2f,e))*unit*mix(.91f,1f,v)
+            val length=(mix(RAIL_LENGTH,NORMAL_LENGTH,e)+(GLASS_HELD_LENGTH-NORMAL_LENGTH)*hold+pull*mix(5f,6f,e))*unit*mix(.92f,1f,v)
             // Stretch mostly at the pulled end. Reserve space above the cap for the title.
             val centreY=max(slotH*.5f-elastic*7.5f*unit,length*.5f+19f*unit)
             val edge=mix(-w*.52f,(mix(8.8f,32f,e)+2.3f*hold)*unit,v)

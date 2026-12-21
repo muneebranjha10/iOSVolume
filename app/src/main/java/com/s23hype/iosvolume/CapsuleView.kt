@@ -131,6 +131,11 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
             stretchUntil=SystemClock.uptimeMillis()+180L;start()
         }
     }
+    fun shrinkForKey(){
+        // Full first gets its entire visible interval even on a held key.
+        if(palette.beta4Glass && SystemClock.uptimeMillis()<compactAt)return
+        shrinkToEdge()
+    }
     fun shrinkToEdge() {
         if(palette.keepFull || showTarget==0f || compactMode)return
         compactMode=true;presses=2;expandTarget=0f;titleVisible=false
@@ -322,7 +327,10 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         palette=settings;rightSide = settings.right; cyan = settings.cyan; motionStyle=settings.motion; materialTheme=settings.sliderTheme;heavyGlass=settings.glassStrength==1;liquidBlur=settings.liquidBlur && settings.blurRadiusDp>0;liquidMaterial.configure(settings);edgeGlow.configure(settings);backdropDirty=true;invalidate()
     }
     fun clearBackdrop() { portraitLens.clear(); frame = null; backgroundShader = null; rawShader=null; backdropDirty = true; invalidate() }
-    fun markHandedOff() { handedOff = true }
+    fun markHandedOff() {
+        handedOff=true
+        if(palette.beta4Glass && !palette.keepFull && !compactMode && !dragging)scheduleCompact(850L)
+    }
     fun open(startCompact: Boolean = false) {
         cancelGesture()
         titleVisible=false;compactTouch=false;temporaryExpansion=false;removeCallbacks(expandThin)
@@ -335,7 +343,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         
         compactMode = useCompact; presses = if (useCompact) 2 else 1
         expandTarget = if (useCompact) 0f else 1f
-        if(palette.beta4Glass && !palette.keepFull && !useCompact)scheduleCompact(850L)
+        if(palette.beta4Glass && !palette.keepFull && !useCompact && (handedOff || previewBackdrop))scheduleCompact(850L)
         stretch = 0f; stretchVelocity = 0f; stretchTarget = 0f; stretchUntil = 0L
         pulseEdge()
         start()
@@ -375,6 +383,15 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         edgePulseTarget = 1f
         edgeUntil = SystemClock.uptimeMillis()+95L
         start()
+    }
+    fun reopenForKey(thinFirst:Boolean){
+        removeCallbacks(compact)
+        compactMode=thinFirst && !palette.keepFull
+        expanded=if(compactMode)0f else 1f
+        shapeVelocity=0f;exactHeld=0f;exactHeldVelocity=0f
+        presses=if(compactMode)2 else 1
+        if(palette.beta4Glass && !palette.keepFull && !compactMode)scheduleCompact(850L)
+        reopen()
     }
     fun reopen(){
         showTarget=1f
@@ -488,7 +505,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         super.onDraw(canvas)
         if (broken || (showTarget==0f && shown<=.003f)) return
         val drawStarted=System.nanoTime()
-        try { drawCapsule(canvas); drawBluetoothPulse(canvas); cadence.record(drawStarted); if (!handedOff && !readyPosted && shown >= .32f && (if(palette.exactLandscapeMode)width >= dp(110f) && height >= dp(32f) else if(horizontalBar)width >= dp(180f) && height >= dp(72f) else width >= dp(65f) && height >= dp(190f))) { readyPosted = true; post { frameReady(); readyPosted = false } } } catch (e: Throwable) { broken = true; android.util.Log.e("iOSVolume", "Glass shader failed", e); post { failure() } }
+        try { drawCapsule(canvas); drawBluetoothPulse(canvas); cadence.record(drawStarted); if (!handedOff && !readyPosted && shown >= .32f && (if(palette.defaultPortrait)width>0 && height>0 else if(palette.exactLandscapeMode)width >= dp(110f) && height >= dp(32f) else if(horizontalBar)width >= dp(180f) && height >= dp(72f) else width >= dp(65f) && height >= dp(190f))) { readyPosted = true; post { frameReady(); readyPosted = false } } } catch (e: Throwable) { broken = true; android.util.Log.e("iOSVolume", "Glass shader failed", e); post { failure() } }
     }
     private fun drawHudMaterial(c:Canvas,radius:Float,opacity:Int):Boolean{
         val clear=materialTheme==2 && !liquidBlur && !palette.safeGlass
