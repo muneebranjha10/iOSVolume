@@ -501,7 +501,8 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun landscapeSettings(source:VolumeSettings):VolumeSettings {
         val bounds=screenBounds()
         val landscape=bounds.width()>bounds.height()
-        return if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0).forDisplay(landscape) else source.forDisplay(landscape)
+        return if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0,
+            portraitBarStyle=if(source.portraitBarStyle==4)0 else source.portraitBarStyle).forDisplay(landscape) else source.forDisplay(landscape)
     }
     private var sessionPreferences=cachedSettings
     private var settings = landscapeSettings(sessionPreferences)
@@ -529,9 +530,9 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
             if(waiting && (supported || stream<0 || waitingForLockState || (!hasUnsupportedPanelState() && !locked()))) {
                 main.removeCallbacks(prepare);main.post(prepare)
                 firstDrawRoot?.postInvalidateOnAnimation()
-                // A locked OEM window may need a real traversal before publishing
-                // its final position. Do not indefinitely block its native draw.
-                locked()
+                // Give a supported secure dialog a short head start to avoid
+                // flashing the native controls while the settings provider wakes.
+                locked() && (SystemClock.uptimeMillis()-startedAt>=80L || !supported)
             } else {settleStock();true}
         }
     }
@@ -854,7 +855,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     }
     private fun lockWindowReady(root:View):Boolean{
         val v=capsule ?: return false
-        if(root.width<=0 || root.height<=0 || lockFit<.55f)return false
+        if(root.width<=0 || root.height<=0 || lockFit<=0f || v.isLayoutRequested)return false
         val area=lockVisibleArea(root)
         if(area.isEmpty)return false
         val expectedW=v.width*lockFit
@@ -870,10 +871,18 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         val area=lockVisibleArea(root)
         if(area.isEmpty)return
         val slot=planned(true)
-        val sw=slot.width().coerceAtLeast(1);val sh=slot.height().coerceAtLeast(1)
+        // The OEM window may be narrower than the transparent padding around
+        // the model. Size the actual portrait view to fit, including touch bounds.
+        val scalable=settings.defaultPortrait && !settings.horizontalBar
+        val unit=if(scalable)minOf(
+            ExactIosGeometry.portraitUnit(area.width().toFloat(),area.height().toFloat()),
+            ExactIosGeometry.videoUnit(screenBounds().width().toFloat(),area.height().toFloat(),settings.portraitScale)
+        ) else 1f
+        val sw=if(scalable)(unit*ExactIosGeometry.GLASS_SLOT_W).toInt().coerceAtLeast(1) else slot.width().coerceAtLeast(1)
+        val sh=if(scalable)(unit*ExactIosGeometry.GLASS_SLOT_H).toInt().coerceAtLeast(1) else slot.height().coerceAtLeast(1)
         val fit=minOf(1f,area.width().toFloat()/sw,area.height().toFloat()/sh)
+        if(if(scalable)sw<px(36f) || sh<px(96f) else fit<.55f){lockFit=0f;return}
         lockFit=fit
-        if(fit<.55f)return // native window is too small; leave stock visible
         val xy=IntArray(2);root.getLocationOnScreen(xy)
         val screen=screenBounds()
         val right=if(area.width()>screen.width()*.65f)settings.right else xy[0]+area.centerX()>screen.centerX()
@@ -1096,7 +1105,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         val stateStream=(nativeState.call("getActiveStream") as? Int)?.takeIf{it>=0}
         val viewStream=(panel.field("activeStream") as? Int)?.takeIf{it>=0}
         val observed=(latestState.call("getActiveStream") as? Int)?.takeIf{it>=0}
-        if(locked() && stateStream==null)return viewStream ?: observed ?: -1
+        if(locked() && stateStream==null)return observed ?: viewStream ?: -1
         return stateStream ?: viewStream ?: observed ?: -1
     }
     private fun hasUnsupportedPanelState():Boolean{
@@ -1145,7 +1154,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         if (closed || installed || stockOnly) return
         // A delayed callback must not take over a native dialog that already drew.
         if(SystemClock.uptimeMillis()-startedAt>=prepareBudget()){settleStock();return}
-        if(!settingsLoaded && SystemClock.uptimeMillis()-startedAt<(if(locked())300L else 100L)){main.removeCallbacks(prepare);main.postDelayed(prepare,12L);return}
+        if(!settingsLoaded && SystemClock.uptimeMillis()-startedAt<(if(locked())80L else 100L)){main.removeCallbacks(prepare);main.postDelayed(prepare,12L);return}
         try {
             val root = window?.decorView as? FrameLayout
             if (dialog.isShowing && mediaOnly() && root != null && root.isAttachedToWindow) {
@@ -1256,7 +1265,9 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun planned(forceCapsule:Boolean=false): Rect {
         // Horizontal HUD in either orientation is edge-anchored, not inset-anchored.
         // Keyguard continues using its native OEM window without attribute changes.
-        val bounds = if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()
+        val full=screenBounds()
+        val bounds = if(settings.horizontalBar && !locked() && !installedLocked &&
+            !(settings.exactLandscapeMode && full.height()>full.width()))full else safeBounds()
         if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
         if(settings.horizontalBar){
             val referenceSlot=if(settings.exactLandscapeMode)LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)else null

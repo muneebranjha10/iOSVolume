@@ -77,7 +77,7 @@ assert 'repairLockPosition' not in module
 print('PASS: native lock-window layout and capture guards present')
 
 # Landscape rail should follow real screen edges, with symmetric geometry.
-assert 'if(settings.horizontalBar && !locked() && !installedLocked)screenBounds() else safeBounds()' in module
+assert '!(settings.exactLandscapeMode && full.height()>full.width()))full else safeBounds()' in module
 geometry = (src / 'ClassicLandscapeGeometry.kt').read_text()
 assert 'mix(.75f,8f,expansion.coerceIn(0f,1f))' in geometry
 assert 'HorizontalHudMotion.shape(shape,d,width.toFloat(),height.toFloat()' in capsule
@@ -90,7 +90,7 @@ assert 'horizontalBar=portraitBarStyle in 1..2,portraitLandscape=portraitBarStyl
 assert 'landscapeX=portraitX,landscapeY=portraitY' in s
 assert 'else source.forDisplay(landscape)' in module
 assert 'settings.copy(portraitX=next.landscapeX,portraitY=next.landscapeY)' in activity
-assert 'portraitStyle.select(settings.portraitBarStyle,animate)' in activity
+assert 'portraitStyle.select(settings.portraitBarStyle.coerceAtMost(3),animate)' in activity
 print('PASS: independent portrait horizontal style and position guards present')
 
 # Animation Studio settings and actual renderer wiring.
@@ -167,13 +167,13 @@ print('PASS: shared fine media scale, native non-media fallback and no coarse HU
 
 # Optional reference landscape profile, cursor compatibility, separate renderer.
 assert 'val exactLandscapeMode:Boolean=false' in fields
-assert 'landscapeX=portraitX,landscapeY=portraitY,exactLandscapeMode=false' in s
-assert 'if(landscape && resolved.exactLandscapeMode)' in s
+assert 'landscapeX=portraitX,landscapeY=portraitY,exactLandscapeMode=portraitBarStyle==4' in s
+assert 'if(resolved.exactLandscapeMode)' in s
 assert 'settings.copy(exactLandscapeMode=checked)' in activity
 assert 'if(palette.exactLandscapeMode){drawLandscapeGlass(c);if(palette.extra(HudExtras.EDGE))' in capsule
 assert 'if(palette.exactLandscapeMode)return handleLandscapeGlass(e)' in capsule
 assert 'LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)' in module
-assert 'if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0)' in module
+assert 'if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0,' in module
 assert 'showSystemOutputSwitcher()' in module
 assert 'val needsBlur=normalBlur ||' in module and 'maxOf(32,resolved.blurRadiusDp)' not in s
 assert 'landscapeGlass.draw(c,RectF(slot)' in activity
@@ -490,3 +490,25 @@ for size in range(30,116):
     assert 0 < (rw-1)*u < rw*u < 8*u and 0 < rh*u < h0*u
     assert (8.8-rw/2)*u>0 and (8.8+rw/2)*u<sw0*u
 print('PASS: startup selection, pre-handoff callbacks, reopening, size floor and compact geometry')
+
+# Horizontal portrait is an independent stored choice with the same renderer.
+assert 'p.getInt("portraitBarStyle",0).coerceIn(0,4)' in s
+assert 'it.getInt(47).coerceIn(0,4)' in s
+assert 'portraitBarStyle=if(index==1)4 else 0' in activity
+assert 'settings.exactLandscapeMode && landscapeDisplay' not in activity
+assert 'portraitBarStyle=if(source.portraitBarStyle==4)0 else source.portraitBarStyle' in module
+assert 'if(scalable)sw<px(36f)' in module
+for density in (2,2.625,3,3.5):
+    for width in (38,45,52,64,96):
+        for height in (105,130,220,280):
+            u=min(width*density/76,height*density/212,360*density*.30157/46*.55)
+            assert int(76*u)<=width*density and int(212*u)<=height*density
+            assert int(76*u)>=round(36*density) and int(212*u)>=round(96*density)
+welcome=(src/'WelcomeFlow.kt').read_text()
+assert 'getBoolean("setup_complete",false)' in welcome and 'putBoolean("setup_complete",true)' in welcome
+assert 'ProcessBuilder("su","-c",command)' in welcome and 'logcat -d -b main --pid=' in welcome
+assert 'button("Check System UI with root"' in welcome
+slider=(src/'GlassSeekBar.kt').read_text()
+assert 'GlasmioLens()' in slider and 'super.onTouchEvent(event)' in slider
+assert 'setFloatUniform("splitX",x)' in slider and 'MotionEvent.ACTION_CANCEL' in slider
+print('PASS: portrait layout choice, secure window fit, setup and glass drag bindings')

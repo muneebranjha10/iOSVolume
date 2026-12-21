@@ -22,9 +22,28 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
     private val knob=RectF()
     private val rim=RectF()
     private val active=RectF()
-    private val lens=SettingsLens()
+    private val lens=GlasmioLens()
+    // Reconstruct the track under the moving lens in view coordinates.
+    // The refraction now bends both track edges and the active/inactive split.
+    private val glassTrack by lazy {
+        runCatching { RuntimeShader("""
+            uniform shader colors;
+            uniform float4 geometry;
+            uniform float direction;
+            uniform float splitX;
+            half4 main(float2 p) {
+                float2 center = float2(clamp(p.x, geometry.x, geometry.y), geometry.z);
+                float dist = distance(p, center);
+                float inside = 1.0 - smoothstep(geometry.w-0.8, geometry.w+0.8, dist);
+                float lit = 1.0 - smoothstep(-1.0, 1.0, (p.x-splitX)*direction-0.01);
+                half3 base = half3(0.16,0.22,0.32);
+                half3 rail = mix(half3(0.22,0.27,0.36),colors.eval(p).rgb,half(lit));
+                return half4(mix(base,rail,half(inside)),1.0);
+            }
+        """.trimIndent()) }.getOrNull()
+    }
     private val matrix=Matrix()
-    private val accent=LinearGradient(0f,0f,1f,0f,intArrayOf(0xff788ba9.toInt(),0xffe6ecff.toInt()),null,Shader.TileMode.CLAMP)
+    private val accent=LinearGradient(0f,0f,1f,0f,intArrayOf(0xff55c3ff.toInt(),0xffe5efff.toInt()),null,Shader.TileMode.CLAMP)
     private val spectrum=LinearGradient(0f,0f,1f,0f,intArrayOf(0xffff5050.toInt(),0xffffeb48.toInt(),0xff45e66b.toInt(),0xff42e9e9.toInt(),0xff4b73ff.toInt(),0xffdc50fa.toInt(),0xffff5050.toInt()),null,Shader.TileMode.CLAMP)
     private val body=LinearGradient(0f,0f,0f,1f,intArrayOf(0xd8f3fbff.toInt(),0x697f9dbf,0xb8b8d2ef.toInt()),floatArrayOf(0f,.52f,1f),Shader.TileMode.CLAMP)
     private val bevel=LinearGradient(0f,0f,0f,1f,intArrayOf(0xf0ffffff.toInt(),0x329bb7dc,0xc0cce6ff.toInt()),null,Shader.TileMode.CLAMP)
@@ -36,9 +55,9 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
     init{
         background=null
         progressDrawable=ColorDrawable(Color.TRANSPARENT)
-        thumb=GradientDrawable().apply{setColor(Color.TRANSPARENT);setSize(px(30f).toInt(),px(22f).toInt())}
+        thumb=GradientDrawable().apply{setColor(Color.TRANSPARENT);setSize(px(34f).toInt(),px(25f).toInt())}
         thumbOffset=thumb.intrinsicWidth/2
-        setPadding(px(19f).toInt(),0,px(19f).toInt(),0)
+        setPadding(px(25f).toInt(),0,px(25f).toInt(),0)
         splitTrack=false
         minimumHeight=px(44f).toInt()
     }
@@ -54,11 +73,19 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
             start()
         }
     }
+    private var startX=0f
+    private var startY=0f
+    private val slop=android.view.ViewConfiguration.get(context).scaledTouchSlop
     override fun onTouchEvent(event:MotionEvent):Boolean{
+        if(event.actionMasked==MotionEvent.ACTION_DOWN){startX=event.x;startY=event.y}
+        if(event.actionMasked==MotionEvent.ACTION_MOVE && isEnabled){
+            val dx=kotlin.math.abs(event.x-startX)
+            if(dx>slop && dx>kotlin.math.abs(event.y-startY))parent?.requestDisallowInterceptTouchEvent(true)
+        }
         val handled=super.onTouchEvent(event)
         when(event.actionMasked){
             MotionEvent.ACTION_DOWN->if(handled && isEnabled)animateHeld(1f)
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->animateHeld(0f)
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{parent?.requestDisallowInterceptTouchEvent(false);animateHeld(0f)}
         }
         return handled
     }
@@ -73,9 +100,9 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         val rtl=layoutDirection==View.LAYOUT_DIRECTION_RTL
         val x=left+(right-left)*(if(rtl)1f-fraction else fraction).coerceIn(0f,1f)
         val motion=held.coerceIn(0f,1.1f)
-        val half=px(3.2f+2.0f*motion)
+        val half=px(4f+2f*motion)
         track.set(left,y-half,right,y+half)
-        paint.shader=null;paint.style=Paint.Style.FILL;paint.color=0xff25262d.toInt()
+        paint.shader=null;paint.style=Paint.Style.FILL;paint.color=0xff343e51.toInt()
         c.drawRoundRect(track,half,half,paint)
         val shader=if(hueTrack)spectrum else accent
         matrix.setScale(right-left,1f);matrix.postTranslate(left,0f);shader.setLocalMatrix(matrix)
@@ -89,8 +116,8 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         paint.shader=null
         // The lens widens as it is pressed, while keeping the real native thumb
         // center and range. The bright bevel follows the same animated geometry.
-        val hw=px(12.5f+6f*motion)
-        val hh=min(px(8.5f+4.4f*motion),(height*.5f-px(1f)).coerceAtLeast(1f))
+        val hw=px(17f+6.5f*motion)
+        val hh=min(px(12f+4.5f*motion),(height*.5f-px(1f)).coerceAtLeast(1f))
         knob.set(x-hw,y-hh,x+hw,y+hh)
         val radius=hh
         paint.color=Color.argb((45+18*held).toInt(),8,15,28)
@@ -98,8 +125,24 @@ internal class GlassSeekBar(context:Context):SeekBar(context){
         c.drawRoundRect(rim,radius,radius,paint)
         // Refract the slider's own colored gradient, then layer a clear
         // specular body. The GPU shader has the existing safe fallback.
-        val drawn=lens.draw(c,knob,radius,shader,true,255)
-        if(drawn)return
+        val source=if(hueTrack || !c.isHardwareAccelerated)null else glassTrack
+        val drawn=try{
+            source?.apply{
+                setInputShader("colors",shader)
+                setFloatUniform("geometry",left+half,right-half,y,half)
+                setFloatUniform("direction",if(rtl)-1f else 1f)
+                setFloatUniform("splitX",x)
+            }
+            lens.draw(c,knob,radius,source ?: shader,255,1f+.24f*motion,held=motion)
+        }catch(_:RuntimeException){false}
+        if(drawn){
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=px(.85f)
+            paint.color=Color.argb((155+68*motion).toInt(),219,240,255)
+            rim.set(knob);rim.inset(px(.55f),px(.55f))
+            c.drawRoundRect(rim,radius,radius,paint)
+            paint.style=Paint.Style.FILL
+            return
+        }
         paint.shader=null;paint.color=0xff7893b5.toInt();c.drawRoundRect(knob,radius,radius,paint)
         matrix.setScale(1f,knob.height());matrix.postTranslate(0f,knob.top)
         body.setLocalMatrix(matrix);paint.shader=body;paint.alpha=255

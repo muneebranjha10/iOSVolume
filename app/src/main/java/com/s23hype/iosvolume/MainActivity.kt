@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var safeGlass:Switch
     private lateinit var startup: GlassChoice
     private lateinit var barStyle: GlassChoice
+    private lateinit var portraitAxis:GlassChoice
     private lateinit var portraitStyle:GlassChoice
     private lateinit var previewOrientation:GlassChoice
     private var previewLandscape=false
@@ -58,7 +59,7 @@ class MainActivity : Activity() {
         if(page!=3)return groups
         return groups.filter{group->
             when(group){
-                portraitStyleGroup->!previewLandscape
+                portraitStyleGroup->!previewLandscape && !previewSettings().exactLandscapeMode
                 landscapeStyleGroup,landscapeGlassGroup->previewLandscape
                 standardExactGroup->!editingExactLandscape() && (previewLandscape || settings.portraitBarStyle in 1..2)
                 else->true
@@ -187,6 +188,10 @@ class MainActivity : Activity() {
     private var welcome:WelcomeFlow?=null
     private fun tr(s:String)=UiText.tr(this,s)
     private fun dp(v:Int)=(v*resources.displayMetrics.density+.5f).toInt()
+    internal fun applySetup(size:Int,showLocked:Boolean){
+        update(settings.copy(portraitScale=PanelSize.bound(size),lockscreenBar=showLocked))
+        flushSettings()
+    }
     private fun update(next:VolumeSettings,animate:Boolean=true){
         if(next==settings)return
         val changedTheme=next.theme!=settings.theme
@@ -202,7 +207,7 @@ class MainActivity : Activity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
         atmosphere.pauseMotion()
         glassViews.forEach{it.invalidate()}
-        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=2f}
+        listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,portraitAxis,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice).forEach{it.material=2f}
     }
     private fun animateTheme(target:Float){applyTheme()}
     private fun render(animate:Boolean=true){
@@ -295,7 +300,9 @@ class MainActivity : Activity() {
         pressDepthSwitch.isChecked=settings.pressDepth
         darkRimSwitch.isChecked=settings.darkRim
         barStyle.select(if(!settings.horizontalBar)0 else if(settings.portraitLandscape)2 else 1,animate)
-        portraitStyle.select(settings.portraitBarStyle,animate)
+        portraitStyle.select(settings.portraitBarStyle.coerceAtMost(3),animate)
+        portraitAxis.visibility=if(previewLandscape)View.GONE else View.VISIBLE
+        portraitAxis.select(if(previewConfig.horizontalBar)1 else 0,animate)
         motion.select(settings.motion,animate)
         val y=if(special)previewConfig.landscapeY else settings.height
         if(height.progress!=(y*100).toInt())height.progress=(y*100).toInt()
@@ -580,7 +587,7 @@ class MainActivity : Activity() {
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(20),dp(8),dp(20),dp(22));background=AmoledGlass.card(context,32f,true)}
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(122)))
-        header.addView(text("1.4.9-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.5.0-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -670,6 +677,14 @@ class MainActivity : Activity() {
         previewLandscape=savedInstanceState?.getBoolean("preview_landscape") ?: (resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
         previewOrientation=GlassChoice(this,listOf("Portrait","Landscape")){if(!updating){previewLandscape=it==1;render(false)}}
         position.addView(previewOrientation,LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
+        portraitAxis=GlassChoice(this,listOf("Vertical","Horizontal")){index->
+            if(!updating && !previewLandscape){
+                update(settings.copy(portraitBarStyle=if(index==1)4 else 0,
+                    portraitExtras=settings.portraitExtras and HudExtras.ISLAND.inv()),false)
+            }
+        }
+        portraitAxis.contentDescription="Portrait volume bar layout"
+        position.addView(portraitAxis,LinearLayout.LayoutParams(-1,dp(46)).apply{bottomMargin=dp(8)})
         position.addView(text("Drag the bar to move it.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2))
         preview=PositionPreview(this){next->
             val changed=if(!previewSettings().horizontalBar)settings.copy(right=next.right,height=next.height)
@@ -690,7 +705,7 @@ class MainActivity : Activity() {
             portraitSizePresets.addView(preset,LinearLayout.LayoutParams(0,dp(48),1f).apply{if(i>0)marginStart=dp(6)})
         }
         position.addView(portraitScaleLabel,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-        position.addView(portraitScaleBar,LinearLayout.LayoutParams(-1,dp(44)))
+        position.addView(portraitScaleBar,LinearLayout.LayoutParams(-1,dp(48)))
         position.addView(portraitSizePresets,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
         val demo=action("Play animation"){preview.playDemo()}
         position.addView(demo,LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)})
@@ -708,7 +723,7 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(bar:SeekBar?){}
             })
         }
-        position.addView(landscapeX,LinearLayout.LayoutParams(-1,dp(40)))
+        position.addView(landscapeX,LinearLayout.LayoutParams(-1,dp(48)))
         position.addView(text("Vertical position",13f,0xffc7d1df.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
         height=GlassSeekBar(this).apply{
             max=100;contentDescription=tr("Vertical position")
@@ -718,7 +733,7 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(bar:SeekBar?){}
             })
         }
-        position.addView(height,LinearLayout.LayoutParams(-1,dp(40)))
+        position.addView(height,LinearLayout.LayoutParams(-1,dp(48)))
         val portraitLayout=section("Portrait volume style")
         portraitStyleGroup=portraitLayout
         portraitStyle=GlassChoice(this,listOf("Default capsule","Stacked glass","Classic horizontal","Custom")){if(!updating)changeBarStyle(false,it)}
@@ -921,8 +936,9 @@ class MainActivity : Activity() {
         chooseApps=action("Choose apps"){pickApps()}
         apps.addView(chooseApps,LinearLayout.LayoutParams(-1,dp(44)))
         val about=section("About")
+        about.addView(action("Setup & diagnostics"){flushSettings();welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.setup()},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.4.9-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.5.0-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -953,7 +969,7 @@ class MainActivity : Activity() {
         body.removeView(behavior)
         body.addView(behavior,body.indexOfChild(landscapeExact)+1)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){if(currentPage!=0 || pendingPage!=null)showPage(0,true)else finish()}
-        for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
+        for(choice in listOf(themeChoice,sliderChoice,backgroundChoice,strengthChoice,side,landscapeSide,startup,barStyle,portraitStyle,portraitAxis,previewOrientation,motion,glowChoice,hudDuration,exactMaterialChoice)){
             glassViews.add(choice)
         }
         // Allow translated switches to wrap instead of clipping fixed-height rows.
@@ -1171,7 +1187,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             val bw=if(landscapeDisplay)320 else 160;val bh=if(landscapeDisplay)160 else 320
             val bitmap=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888)
             val canvas=Canvas(bitmap);val brush=Paint(Paint.ANTI_ALIAS_FLAG)
-            if(settings.exactLandscapeMode && landscapeDisplay){
+            if(settings.exactLandscapeMode){
                 // High-contrast moving calibration scene: actual shader input,
                 // not an illustration of the result. A light/dark boundary
                 // must bend through the lens as the volume moves.
@@ -1269,7 +1285,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
         val radius=minOf(w,h)*.13f
         if(w<=0f || h<=0f)return
         updatePreviewWallpaper()
-        if(settings.exactLandscapeMode && landscapeDisplay){
+        if(settings.exactLandscapeMode){
             fun move(shader:BitmapShader?,bw:Int,bh:Int){
                 shader?.setLocalMatrix(Matrix().apply{
                     setScale(phone.width()*1.25f/bw,phone.height()*1.16f/bh)
@@ -1285,7 +1301,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             islandPreview.shape(capsule,phone,unit,demoReveal)
             islandPreview.draw(c,capsule,level,demoReveal,AudioGlyph.SPEAKER,settings.extra(HudExtras.SPEAKER),if(settings.safeGlass || settings.sliderTheme!=2)null else wallpaper);return
         }
-        if(settings.exactLandscapeMode && landscapeDisplay){
+        if(settings.exactLandscapeMode){
             val slot=LandscapeGlassGeometry.slot(Rect(phone.left.toInt(),phone.top.toInt(),phone.right.toInt(),phone.bottom.toInt()),unit,side,vertical,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
             val save=c.save();clip.reset();clip.addRoundRect(phone,radius,radius,Path.Direction.CW);c.clipPath(clip)
             landscapeGlass.draw(c,RectF(slot),level,level,demoReveal,stretch,stretch*3f,blurredWallpaper,wallpaper,AudioGlyph.SPEAKER,false,abs(stretch).coerceIn(0f,1f))

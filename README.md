@@ -1,4 +1,10 @@
-# iOSVolume — 1.4.9-beta
+# iOSVolume — 1.5.0-beta
+
+Choose **Volume bar → Portrait → Horizontal** for the landscape glass slider in portrait. Its position is saved separately. Vertical remains the default. Drag a glass thumb to change size or position.
+
+After the privacy screen, finish setup once. Reopen it from **About → Setup & diagnostics**. The optional superuser check reads only recent iOSVolume log entries from the current System UI process. It cannot activate LSPosed, change the scope or restart System UI. A missing log entry is inconclusive.
+
+On keyguard, portrait uses a vertical capsule sized to the secure Samsung window, even with Horizontal selected. Screen sampling and the expanded mixer stay disabled. Unsupported windows retain Samsung controls.
 
 The home screen now offers Volume bar, Mixer and About. The longer thin bar keeps the narrow width and Full first timing from 1.4.8. Advanced styling and motion options are hidden. Existing preferences remain readable.
 

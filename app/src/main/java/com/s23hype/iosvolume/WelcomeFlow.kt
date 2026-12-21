@@ -38,7 +38,7 @@ internal class WelcomeFlow(private val activity:Activity){
     }
     private fun continueOnboarding(){
         if(prefs.getInt("privacy_version",0)<1)privacy(false)
-        else if(!prefs.getBoolean("invite_seen",false))invite()
+        else if(!prefs.getBoolean("setup_complete",false))setup()
         else dismiss()
     }
     private fun label(t:String,size:Float,color:Int=Color.WHITE,medium:Boolean=false)=TextView(activity).apply{
@@ -77,26 +77,96 @@ internal class WelcomeFlow(private val activity:Activity){
         // Window animation handles both entrance and dismissal without delaying consent actions.
     }
     private fun privacy(review:Boolean){
-        page(1,"Privacy & data","iOSVolume 1.4.9-beta",!review){box->
+        page(1,"Privacy & data","iOSVolume 1.5.0-beta",!review){box->
             box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
             val info=label("• Appearance settings and selected app identifiers are stored on your device.\n\n• SystemUI samples the visible screen in memory for live blur and glass. The module does not save or upload captured frames.\n\n• Audio stream, output device and app playback information are used for volume controls. The module does not record microphone audio.\n\n• No analytics, account or remote data submission is added. Telegram is optional and opens externally. This acknowledgement controls the settings app, not LSPosed activation.",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(2).toFloat(),1f)}
             box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
             box.addView(button(if(review)"Close" else "I understand and agree",true){
-                if(review)dismiss()else{prefs.edit().putInt("privacy_version",1).apply();invite()}
+                if(review)dismiss()else{prefs.edit().putInt("privacy_version",1).apply();continueOnboarding()}
             },LinearLayout.LayoutParams(-1,dp(51)))
             if(!review)box.addView(button("Decline and exit",false){dismiss();activity.finish()},LinearLayout.LayoutParams(-1,dp(45)).apply{topMargin=dp(8)})
         }
     }
-    private fun invite(){
-        page(2,"Join s23_hype","Module updates, new releases and community support.",true){box->
-            box.addView(label("t.me/s23_hype",14f,0xff91c7ff.toInt(),true),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(16)})
-            box.addView(button("Open Telegram channel",true){
-                prefs.edit().putBoolean("invite_seen",true).apply();dismiss();openChannel(activity)
-            },LinearLayout.LayoutParams(-1,dp(51)))
-            box.addView(button("Not now · continue",false){
-                prefs.edit().putBoolean("invite_seen",true).apply();dismiss()
-            },LinearLayout.LayoutParams(-1,dp(47)).apply{topMargin=dp(8)})
+    fun setup(){
+        page(0,"Set up iOSVolume","1. Enable iOSVolume in LSPosed and select System UI only.\n2. Restart System UI or reboot after activation.\n3. Press a volume key to test the bar.",true){box->
+            val current=VolumeSettings.local(activity)
+            val size=label("Panel size · ${current.portraitScale}%",15f,Color.WHITE,true)
+            box.addView(size,LinearLayout.LayoutParams(-1,-2))
+            val slider=GlassSeekBar(activity).apply{
+                contentDescription="Portrait panel size"
+                max=PanelSize.MAX-PanelSize.MIN
+                progress=current.portraitScale-PanelSize.MIN
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onProgressChanged(view:SeekBar?,progress:Int,fromUser:Boolean){
+                        size.text="Panel size · ${PanelSize.MIN+progress}%"
+                    }
+                    override fun onStartTrackingTouch(view:SeekBar?){}
+                    override fun onStopTrackingTouch(view:SeekBar?){}
+                })
+            }
+            box.addView(slider,LinearLayout.LayoutParams(-1,dp(48)))
+            val locked=Switch(activity).apply{
+                text=UiText.tr(activity,"Custom bar on lock screen")
+                isChecked=current.lockscreenBar
+                setTextColor(Color.WHITE)
+                AmoledGlass.styleSwitch(this)
+                minHeight=dp(48)
+            }
+            box.addView(locked,LinearLayout.LayoutParams(-1,-2))
+            val status=label("Optional root check reads recent iOSVolume messages from System UI on this device. Nothing is saved or uploaded. You can skip it.",13f,0xffbecfe4.toInt())
+            status.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+            box.addView(status,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+            lateinit var check:Button
+            check=button("Check System UI with root",false){
+                check.isEnabled=false
+                status.text="Waiting for superuser permission…"
+                Thread({
+                    val result=checkSystemUi()
+                    activity.runOnUiThread{
+                        if(status.isAttachedToWindow && !activity.isDestroyed){
+                            status.text=result
+                            check.isEnabled=true
+                        }
+                    }
+                },"VolumeSetupCheck").start()
+            }
+            box.addView(check,LinearLayout.LayoutParams(-1,dp(49)).apply{topMargin=dp(10)})
+            box.addView(button("Finish setup",true){
+                (activity as MainActivity).applySetup(slider.progress+PanelSize.MIN,locked.isChecked)
+                prefs.edit().putBoolean("setup_complete",true).apply()
+                dismiss()
+            },LinearLayout.LayoutParams(-1,dp(51)).apply{topMargin=dp(8)})
         }
+    }
+
+    private fun checkSystemUi():String{
+        // Fixed read-only query. No app input, shell preferences or log text is executed.
+        val command="""[ "${'$'}(id -u)" = 0 ] || exit 1
+            pid=$(pidof -s com.android.systemui) || exit 2
+            logcat -d -b main --pid="${'$'}pid" -s iOSVolume:I | tail -n 40
+        """.trimIndent()
+        return try{
+            val proc=ProcessBuilder("su","-c",command).redirectErrorStream(true).start()
+            try{
+                if(!proc.waitFor(20,java.util.concurrent.TimeUnit.SECONDS))return "Root check timed out. You can continue without it."
+                if(proc.exitValue()!=0)return "Root denied or System UI unavailable. Check LSPosed scope, then try again."
+                val events=proc.inputStream.bufferedReader().use{it.readLines()}
+                for(line in events.asReversed()){
+                    when{
+                        "Visible lock-screen capsule" in line -> return "System UI confirmed the lock-screen bar."
+                        "Visible capsule confirmed" in line -> return "System UI confirmed the custom volume bar."
+                        "Keeping stock panel" in line || "Window handoff failed" in line -> return "Samsung kept the stock panel. Try again with media playing and a single audio output."
+                        "Unsupported SystemUI" in line -> return "This System UI version did not load the volume hooks."
+                        "Samsung volume hooks installed" in line -> return "Module loaded. Press a volume key and check again."
+                    }
+                }
+                "No recent confirmation. Press a volume key and retry. If this persists, check System UI scope in LSPosed."
+            }finally{
+                if(proc.isAlive)proc.destroyForcibly()
+                proc.inputStream.close()
+                proc.outputStream.close()
+            }
+        }catch(_:Exception){"Root unavailable. You can still use the LSPosed module."}
     }
 }
 
