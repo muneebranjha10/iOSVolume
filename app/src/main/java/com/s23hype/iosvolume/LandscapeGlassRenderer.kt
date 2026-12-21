@@ -36,62 +36,31 @@ internal object LandscapeGlassGeometry {
     }
 }
 
-/** Draw the optical body and inner moving membrane from separately mapped
- * blurred and sharp textures. No capture is performed in this renderer. */
+/** Portrait-style horizontal capsule with a dedicated route control. */
 internal class LandscapeGlassRenderer(private val density:Float){
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val text=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply{typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL);isSubpixelText=true}
     private val trackSaturation=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(.78f)})
-    private val referenceLens=ReferenceVolumeLens(density)
-    private val fullLens=LandscapeFullGlass(density)
-    private val glassFill=GlassBoardPillOptics(density)
-    private val fallbackLens=LiquidMaterial(density)
     var opticalStatus="Waiting for backdrop"
         private set
     private val speaker=SpeakerGlyph()
     private var lastReportedStatus=""
     private val trackGlass=GlasmioLens()
     private val routeGlass=GlasmioLens()
-    private val fillGlass=GlasmioLens()
-    private val inner=RectF()
     private val rim=RectF()
     private val path=Path()
     private var cfg=VolumeSettings()
-    fun configure(settings:VolumeSettings){
-        cfg=settings
-        // Standard-bar compatibility remains a separate preference. This profile
-        // uses its own Liquid Fill switch to opt out of GPU optics.
-        fallbackLens.configure(settings.copy(volumeTheme=2,bodyRefraction=false,refractionPercent=145,reflectionPercent=settings.landscapeReflectionStrength,liquidBlur=false,safeGlass=false))
-    }
+    fun configure(settings:VolumeSettings){cfg=settings}
     private fun color(a:Float,r:Int,g:Int,b:Int)=Color.argb(a.roundToInt().coerceIn(0,255),r,g,b)
-    private fun material(c:Canvas,box:RectF,source:Shader?,vis:Float,intensity:Float,pressed:Boolean=false){
-        if(box.isEmpty)return
-        val radius=box.height()/2f
-        paint.style=Paint.Style.FILL;paint.shader=null
-        if(source!=null){
-            paint.color=Color.WHITE;paint.alpha=(vis*225).toInt();paint.shader=source
-            c.drawRoundRect(box,radius,radius,paint);paint.shader=null
-        }
-        paint.color=color(vis*(if(source==null)165f else 76f)*intensity,34,32,31)
-        c.drawRoundRect(box,radius,radius,paint)
-        paint.color=Color.WHITE;paint.alpha=(vis*255).toInt()
-        paint.shader=LinearGradient(box.left,box.top,box.right,box.bottom,
-            intArrayOf(0x24ffffff,0x04ffffff,0x17a5b5c5,0x342a2524),null,Shader.TileMode.CLAMP)
-        c.drawRoundRect(box,radius,radius,paint);paint.shader=null
-        if(pressed){paint.color=color(vis*40f,255,255,255);c.drawRoundRect(box,radius,radius,paint)}
-        rim.set(box);rim.inset(.55f*density,.55f*density)
-        if(!rim.isEmpty){
-            paint.style=Paint.Style.STROKE;paint.strokeWidth=.8f*density
-            paint.color=Color.WHITE;paint.alpha=(vis*255).toInt()
-            paint.shader=LinearGradient(box.left,box.top,box.right,box.bottom,intArrayOf(0x64ffffff,0x22ffffff,0x40ffffff),null,Shader.TileMode.CLAMP)
-            c.drawRoundRect(rim,rim.height()/2f,rim.height()/2f,paint);paint.shader=null;paint.style=Paint.Style.FILL
-        }
-    }
-    private fun frostedTrack(c:Canvas,box:RectF,soft:Shader?,vis:Float,intensity:Float,reflection:Float,pressed:Boolean=false,glass:GlasmioLens=trackGlass){
+    private fun frostedTrack(c:Canvas,box:RectF,soft:Shader?,vis:Float,intensity:Float,reflection:Float,pressed:Boolean=false,glass:GlasmioLens=trackGlass,touch:Float=0f){
         if(box.isEmpty)return
         val radius=box.height()*.5f
-        if(glass.draw(c,box,radius,soft,(vis*255f).roundToInt(),cfg.landscapeRefraction/100f,
-                depth=cfg.landscapeDepth/100f,held=if(pressed)1f else 0f,economy=cfg.extra(HudExtras.ECO)))return
+        if(glass.draw(c,box,radius,soft,(vis*255f).roundToInt(),cfg.landscapeRefraction/100f*(1f+.065f*touch),
+                depth=cfg.landscapeDepth/100f,held=if(pressed)1f else touch,economy=cfg.extra(HudExtras.ECO))){
+            if(glass===trackGlass)opticalStatus="Glasmio lens active"
+            return
+        }
+        if(glass===trackGlass)opticalStatus=if(soft==null)"Waiting for live backdrop" else "Glass fallback"
         val layer=c.saveLayerAlpha(box,(vis*255f).roundToInt().coerceIn(0,255))
         paint.shader=soft;paint.style=Paint.Style.FILL;paint.color=if(soft==null)0x90353537.toInt() else Color.WHITE
         if(soft!=null)paint.colorFilter=trackSaturation
@@ -113,7 +82,7 @@ internal class LandscapeGlassRenderer(private val density:Float){
         val geo=LandscapeGlassGeometry.layout(slot,vis,cfg.landscapeShowRouteButton,cfg.landscapeShowLabel,level,stretch*cfg.motionFactor(cfg.stretchAmount),engaged,cfg.landscapePositionX,cfg.landscapeY,exiting,cfg.compactSize)
         if(vis<.003f)return geo
         val bar=geo.track
-        drawTrack(c,bar,geo.unit,level,target,vis,stretch,velocity,blurred,sharp,engaged)
+        drawTrack(c,bar,geo.unit,level,target,vis,stretch,velocity,blurred,sharp,engaged,glyph)
         val bg=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
         val intensity=(cfg.landscapeGlassIntensity/100f).coerceIn(0f,2f)
         val reflection=(cfg.landscapeReflectionStrength/100f).coerceIn(0f,2f)
@@ -149,76 +118,50 @@ internal class LandscapeGlassRenderer(private val density:Float){
         }
         return geo
     }
-    /** Shared reference track: the expanded mixer must not replace the primary
-     * media lens with the standard solid fill during its opening/closing morph. */
+    private var lastNumber=-1
+    private var digits=""
     fun drawTrack(c:Canvas,bar:RectF,unit:Float,level:Float,target:Float,vis:Float,
-                  stretch:Float,velocity:Float,blurred:Shader?,sharp:Shader?,engaged:Float=0f){
+                  stretch:Float,velocity:Float,blurred:Shader?,sharp:Shader?,engaged:Float=0f,glyph:AudioGlyph=AudioGlyph.SPEAKER){
         if(bar.isEmpty || vis<.003f)return
-        val u=unit
-        val intensity=(cfg.landscapeGlassIntensity/100f).coerceIn(0f,2f)
-        val reflection=(cfg.landscapeReflectionStrength/100f).coerceIn(0f,2f)
-        // Match the portrait chamber. Only fall back to a soft frame when sharp is absent.
-        val bg=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
-        val source=if(cfg.landscapeLiveBlur && bg!=null)sharp else null
-        val softSource=blurred ?: bg
-        val tint=0x66333333
-        // Use the same sharp glass layer for the outer track and the output button.
-        // Partial alpha at rest would leak the sharp scene through.
-        frostedTrack(c,bar,bg,vis,intensity,reflection)
-        opticalStatus=when{!cfg.landscapeLiveBlur->"Live backdrop disabled";bg==null->"Waiting for live backdrop";source==null->"Waiting for sharp sample";else->"Live backdrop active"}
-        val touch=if(cfg.landscapeLiquidFill)engaged.coerceIn(0f,1f) else 0f
-        val inset=5f*u
-        val usable=(bar.width()-2*inset).coerceAtLeast(1f)
         val progress=level.coerceIn(0f,1f)
-        // The spring moves the level; optical deformation must never extend
-        // glass beyond the current animated progress.
-        val fillWidth=usable*progress
-        if(fillWidth>u*.5f){
-            val squeeze=if(cfg.landscapeLiquidFill)(abs(stretch).coerceIn(0f,1f)*1.8f+touch*1.1f)*u else 0f
-            inner.set(bar.left+inset,bar.top+inset+squeeze,bar.left+inset+fillWidth,bar.bottom-inset-squeeze)
-            val rr=min(inner.height()/2f,inner.width()/2f)
-            if(!inner.isEmpty){
-                val saved=c.save();path.reset();path.addRoundRect(inner,rr,rr,Path.Direction.CW);c.clipPath(path)
-                val opticalSource=source
-                val morphEnergy=if(cfg.landscapeLiquidFill)(touch*.55f+abs(stretch)*.85f+abs(velocity)*.28f).coerceIn(0f,1f) else 0f
-                val flow=(stretch*.60f+velocity*.16f).coerceIn(-1f,1f)
-                val nativeDrawn=cfg.landscapeLiquidFill && fillGlass.draw(c,inner,rr,opticalSource,
-                    (vis*255).roundToInt(),cfg.landscapeRefraction/100f*(1f+.065f*touch),
-                    depth=cfg.landscapeDepth/100f,spectral=cfg.landscapeDispersion>100 && !cfg.extra(HudExtras.ECO),
-                    held=touch,economy=cfg.extra(HudExtras.ECO))
-                val primary=nativeDrawn || cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
-                    referenceLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.13f*intensity,cfg.landscapeRefraction/100f,cfg.landscapeClarity/100f,cfg.landscapeDispersion/100f,cfg.landscapeDepth/100f,cfg.extra(HudExtras.ADAPTIVE),cfg.extra(HudExtras.ECO))
-                val imported=!primary && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
-                    fullLens.draw(c,inner,opticalSource,softSource,vis,morphEnergy,flow,reflection,.17f*intensity)
-                val pillFallback=!primary && !imported && cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
-                    glassFill.draw(c,inner,opticalSource,softSource,vis,.72f,1f,1f,.48f,reflection*.88f,morphEnergy,tint,lensMode=1f,flow=flow)
-                val optical=primary || imported || pillFallback || (cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null &&
-                    fallbackLens.draw(c,paint,inner,rr,opticalSource,(vis*255).toInt(),0x30282828,volumeOptics=true,heavy=true,softSource=softSource))
-                opticalStatus=when{!cfg.landscapeLiquidFill->"Liquid fill disabled";!cfg.landscapeLiveBlur->"Live backdrop disabled";source==null->"Waiting for sharp backdrop";nativeDrawn->"Glasmio lens active";primary->referenceLens.status;imported->"Full GlassBoard fallback: "+referenceLens.status;optical->"Alternate optical fallback: "+referenceLens.status;else->"No GPU lens: "+referenceLens.status}
-                if(!optical && bg!=null){paint.color=Color.WHITE;paint.alpha=(vis*230).toInt();paint.shader=bg;c.drawRoundRect(inner,rr,rr,paint);paint.shader=null}
-                if(!optical){paint.color=color(vis*(if(bg==null)105f else 65f)*intensity,45,43,43);c.drawRoundRect(inner,rr,rr,paint)}
-                // Never paint a fake highlight patch when the GPU lens fails.
-                // The explicit fallback status distinguishes frosted glass from refraction.
-                c.restoreToCount(saved)
-                if(!optical || nativeDrawn){
-                paint.style=Paint.Style.STROKE;paint.strokeWidth=max(.65f,u*1.15f)
-                paint.color=Color.WHITE;paint.alpha=(vis*min(1f,reflection)*255f).toInt()
-                paint.shader=LinearGradient(inner.left,inner.bottom,inner.right,inner.top,intArrayOf(0x66ffffff,0x42ffffff,0x8bc4e3ff.toInt()),null,Shader.TileMode.CLAMP)
-                rim.set(inner);rim.inset(u*.45f,u*.45f)
-                if(!rim.isEmpty)c.drawRoundRect(rim,min(rim.height(),rim.width())/2f,min(rim.height(),rim.width())/2f,paint)
-                paint.shader=null;paint.style=Paint.Style.FILL
-                }
-            }
+        val bg=if(cfg.landscapeLiveBlur)sharp ?: blurred else null
+        val touch=engaged.coerceIn(0f,1f)
+        val radius=bar.height()*.5f
+        val line=bar.left+bar.width()*progress
+        // Never paint a second translucent lens over the filled portion.
+        if(progress<1f){
+            val empty=c.save()
+            c.clipRect(line,bar.top,bar.right,bar.bottom)
+            frostedTrack(c,bar,bg,vis,cfg.landscapeGlassIntensity/100f,cfg.landscapeReflectionStrength/100f,touch=touch)
+            c.restoreToCount(empty)
         }
-        // The speaker stays permanent; label, route and numerical level are independent.
-        val white=color(vis*247f,250,250,251)
+        if(progress>0f){
+            val filled=c.save()
+            c.clipRect(bar.left,bar.top,line,bar.bottom)
+            paint.shader=null;paint.style=Paint.Style.FILL
+            paint.color=color(vis*255f,255,255,255)
+            c.drawRoundRect(bar,radius,radius,paint)
+            c.restoreToCount(filled)
+        }
         val iconScale=bar.height()/96f
-        val ix=bar.left+43f*iconScale
-        if(cfg.extra(HudExtras.SPEAKER))speaker.drawStyled(c,ix,bar.centerY(),iconScale*.94f,progress,white,AudioGlyph.SPEAKER,true)
-        else speaker.draw(c,ix,bar.centerY(),iconScale*.94f,progress,white,AudioGlyph.SPEAKER)
-        text.color=white;text.textAlign=Paint.Align.LEFT;text.textSize=16f*iconScale
-        if(cfg.extra(HudExtras.ADAPTIVE))text.setShadowLayer(max(1f,iconScale*2f),0f,0f,0xcc000000.toInt())else text.clearShadowLayer()
-        if(cfg.landscapeShowNumber)c.drawText((target.coerceIn(0f,1f)*100f).roundToInt().toString(),bar.left+69f*iconScale,bar.centerY()-(text.ascent()+text.descent())*.5f,text)
+        val ix=bar.left+bar.height()*.51f
+        val value=(target.coerceIn(0f,1f)*100f).roundToInt()
+        if(lastNumber!=value){lastNumber=value;digits=value.toString()}
+        text.textAlign=Paint.Align.RIGHT;text.textSize=bar.height()*.26f
+        val baseline=bar.centerY()-(text.ascent()+text.descent())*.5f
+        // Split both glyphs at the exact same animated boundary as the fill.
+        for(side in 0..1){
+            val full=side==0
+            val left=if(full)bar.left else line
+            val right=if(full)line else bar.right
+            if(right<=left)continue
+            val save=c.save();c.clipRect(left,bar.top,right,bar.bottom)
+            val ink=if(full)color(vis*195f,65,65,71) else color(vis*243f,248,248,250)
+            if(cfg.extra(HudExtras.SPEAKER))speaker.drawStyled(c,ix,bar.centerY(),iconScale*1.35f,progress,ink,glyph,true)
+            else speaker.draw(c,ix,bar.centerY(),iconScale*1.35f,progress,ink,glyph)
+            text.color=ink
+            if(cfg.landscapeShowNumber)c.drawText(digits,bar.right-bar.height()*.33f,baseline,text)
+            c.restoreToCount(save)
+        }
     }
-
 }

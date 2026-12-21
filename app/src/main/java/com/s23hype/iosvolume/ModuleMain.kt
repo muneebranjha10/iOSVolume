@@ -1268,14 +1268,17 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         val full=screenBounds()
         val bounds = if(settings.horizontalBar && !locked() && !installedLocked &&
             !(settings.exactLandscapeMode && full.height()>full.width()))full else safeBounds()
-        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || mixer==null || restoringCapsule))return LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
+        if(settings.exactLandscapeMode && !installedLocked && !locked() && (forceCapsule || (!stableSurface && (mixer==null || restoringCapsule))))return LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)
         if(settings.horizontalBar){
             val referenceSlot=if(settings.exactLandscapeMode)LandscapeGlassGeometry.slot(bounds,density,settings.landscapePositionX,settings.landscapeY,settings.landscapeShowRouteButton,settings.landscapeShowLabel)else null
             val sw=referenceSlot?.width() ?: px(if(settings.shapedBar)ExactIosGeometry.SLOT_LONG else if(settings.portraitLandscape)230f else 204f).coerceAtMost(bounds.width());val sh=referenceSlot?.height() ?: px(if(settings.shapedBar)ExactIosGeometry.SLOT_SHORT else if(settings.portraitLandscape)100f else 80f).coerceAtMost(bounds.height())
-            val mw=px(300f).coerceAtMost(bounds.width());val mh=px(430f).coerceAtMost(bounds.height())
+            // Keep the full slot (including route control) inside the same window
+            // while switching between a horizontal track and the vertical mixer.
+            val mw=maxOf(sw,px(300f)).coerceAtMost(bounds.width())
+            val mh=maxOf(sh,px(if(settings.exactLandscapeMode)380f else 430f)).coerceAtMost(bounds.height())
             val x=settings.landscapePositionX;val y=settings.landscapeY
-            val slotLeft=bounds.left+((bounds.width()-sw)*x).toInt()
-            val slotTop=bounds.top+((bounds.height()-sh)*y).toInt()
+            val slotLeft=referenceSlot?.left ?: (bounds.left+((bounds.width()-sw)*x).toInt())
+            val slotTop=referenceSlot?.top ?: (bounds.top+((bounds.height()-sh)*y).toInt())
             val small=forceCapsule || (!stableSurface && (mixer==null || restoringCapsule))
             val w=if(small)sw else mw;val h=if(small)sh else mh
             // Outer mixer bounds contain the selected capsule slot even at the edges.
@@ -1522,7 +1525,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.LEFT))
         capsule = v
         RefreshTarget.request(v,requestedRefresh)
-        stableSurface=!installedLocked && !settings.exactLandscapeMode && enableStableSurface(root)
+        stableSurface=!installedLocked && enableStableSurface(root)
         if(stableSurface)layoutCapsule()
         if(installedLocked)syncLockSide(root)
         root.viewTreeObserver.addOnPreDrawListener(initialPosition)
@@ -1675,7 +1678,11 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
         return try {
             val mv=mixer
             if(mv!=null) {
-                if(event.actionMasked==android.view.MotionEvent.ACTION_OUTSIDE) { closeMixer(); true }
+                if(event.actionMasked==android.view.MotionEvent.ACTION_OUTSIDE) {
+                    // Ignore the old window's outside event during the opening morph.
+                    if(!mv.isMorphing())closeMixer()
+                    true
+                }
                 else if(ignoreOpeningTouch && event.actionMasked!=android.view.MotionEvent.ACTION_DOWN) {
                     if(event.actionMasked==android.view.MotionEvent.ACTION_UP || event.actionMasked==android.view.MotionEvent.ACTION_CANCEL) ignoreOpeningTouch=false
                     true

@@ -1,4 +1,6 @@
-# iOSVolume — 1.5.0-beta
+# iOSVolume — 1.5.1-beta
+
+The horizontal HUD uses a white left-to-right fill with the same glass on its empty portion as the portrait bar. Long press opens the vertical capsule mixer. **Volume bar → Show volume number** controls both orientations and starts off on fresh installs.
 
 Choose **Volume bar → Portrait → Horizontal** for the landscape glass slider in portrait. Its position is saved separately. Vertical remains the default. Drag a glass thumb to change size or position.
 

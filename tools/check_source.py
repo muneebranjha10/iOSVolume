@@ -194,12 +194,12 @@ for screen_w,screen_h in [(640,320),(740,360),(915,411),(1280,720),(1920,1080),(
             assert 58*u<=sh
 print('PASS: shared normal landscape dimensions and optional decorations')
 
-# Verify the supplied GlassBoard shader is actually used for each landscape surface.
+# Both track and route use Glasmio. Only the empty chamber receives backdrop pixels.
 board=(src / 'GlassBoardPillOptics.kt').read_text()
 land=(src / 'LandscapeGlassRenderer.kt').read_text()
 assert 'PILL_LIQUID_GLASS_AGSL' in board and 'domeSlope' in board and 'lensArc' in board and 'uMorphEnergy' in board
 assert 'frostedTrack(c,bar,bg' in land and 'frostedTrack(c,route,bg' in land
-assert 'fullLens.draw(' in land and 'glassFill.draw(' in land
+assert 'paint.color=color(vis*255f,255,255,255)' in land and 'fillGlass.draw(' not in land
 assert 'landscapeBlur.createFastSoftBackdrop' in module
 assert 'maxelse' not in mixer
 assert 'speaker.draw(c,ix' in land and 'val route=geo.route' in land
@@ -214,13 +214,13 @@ print('PASS: adjustable landscape placement and interactive optics preview')
 
 for name in ['landscapeShowLabel','landscapeShowSpeaker']:
     assert 'val '+name+':Boolean=false' in fields
-for name in ['landscapeShowRouteButton','landscapeShowNumber']:
+for name in ['landscapeShowRouteButton']:
     assert 'val '+name+':Boolean=true' in fields
 assert 'landscapeShowSpeaker=true,' in s
 assert 'landscapeDecorationsV4' in s
 assert 'Clean style' not in activity and 'Photo style' not in activity
 assert 'capWeight' in board and 'uLensMode' in board and 'uFlow' in board
-assert 'lensMode=1f,flow=flow' in land and 'holdTarget=1f;hasDragged=false' in capsule
+assert 'touch=engaged.coerceIn(0f,1f)' in land and 'holdTarget=1f;hasDragged=false' in capsule
 assert 'if(!installedLocked && (settings.exactLandscapeMode || settings.defaultPortrait))' in module
 print('PASS: compact HUD migration, actual moving-lens sampling and compact handoff')
 
@@ -231,11 +231,11 @@ assert 'sharp.copy(Bitmap.Config.ARGB_8888,false)' in blur_source
 assert land.count('bg=if(cfg.landscapeLiveBlur)sharp ?: blurred else null')==2
 assert 'landscapeHud && needsBlur && (blurred==null || blurred===bitmap)' not in module
 assert 'HorizontalHudMotion.shape(track' in land
-print('PASS: hardware capture conversion, true frosted track, persistent optical fill and shared motion')
+print('PASS: hardware capture conversion, true frosted track, opaque horizontal fill and shared motion')
 
 assert 'float circleMap(float x)' in full and 'float3 spectralSample' in full
 assert 'spectralSample(lensPos,splitVec)' in full and 'depthDir * outward' in full
-assert 'val fillWidth=usable*progress' in land and 'usable*progress+elastic' not in land
+assert 'val line=bar.left+bar.width()*progress' in land and 'c.clipRect(bar.left,bar.top,line,bar.bottom)' in land
 assert 'LandscapeGlassGeometry.layout(slot,vis,cfg.landscapeShowRouteButton,cfg.landscapeShowLabel' in land
 assert 'Landscape optics: ' in land
 assert 'if(palette.landscapeShowRouteButton && geometry.route.contains(e.x,e.y))' in capsule
@@ -246,15 +246,15 @@ print('PASS: hybrid source optics, bounded progress lens, permanent reference co
 reference=(src/'ReferenceVolumeLens.kt').read_text()
 assert 'float circleMap(float x)' in reference and 'float3 spectral(' in reference
 assert 'float2 q = coord+shift' in reference and 'sharp.eval(q+split)' in reference
-assert 'referenceLens.draw(' in land and 'val optical=primary || imported' in land
+assert 'glass.draw(c,box,radius,soft' in land and 'Glasmio lens active' in land
 assert 'if(liveHud && opticalStatus!=lastReportedStatus)' in land
 assert 'liveHud=!previewBackdrop' in capsule and 'Landscape capture accepted:' in module
-print('PASS: primary reference optics, capture status and explicit fallback diagnostics')
+print('PASS: primary track optics, capture status and explicit fallback diagnostics')
 
 # Reference optics must never inherit the standard bar compatibility bypass.
 assert 'cfg.safeGlass' not in land
-assert 'liquidBlur=false,safeGlass=false' in land
-assert 'cfg.landscapeLiquidFill && opticalSource!=null && softSource!=null' in land
+assert 'c.clipRect(line,bar.top,bar.right,bar.bottom)' in land
+assert 'landscapeShowNumber:Boolean=false' in fields and 'cfg.landscapeShowNumber && expansion>.85f' in (src/'PortraitGlassLens.kt').read_text()
 assert 'fun visibleGroups(page:Int)' in activity and 'portraitStyleGroup->!previewLandscape' in activity
 assert 'landscapeStyleGroup,landscapeGlassGroup->previewLandscape' in activity
 assert 'standardExactGroup->!editingExactLandscape()' in activity
@@ -293,7 +293,7 @@ assert 'if(cfg.landscapeShowLabel)' in land
 assert 'settings.copy(landscapeShowNumber=checked)' in activity
 assert 'settings.copy(landscapeShowRouteButton=checked)' in activity
 assert 'settings.copy(landscapeShowLabel=checked)' in activity
-assert 'speaker.draw(c,ix,bar.centerY(),iconScale*.94f' in land
+assert 'speaker.draw(c,ix,bar.centerY(),iconScale*1.35f' in land
 print('PASS: independent landscape decorations, number toggle and permanent speaker')
 
 assert 'val edgeCorrection=8f*u*(2f*anchorY.coerceIn(0f,1f)-1f)' in land
@@ -376,7 +376,7 @@ assert set(re.findall(r'uniform \w+ (\w+);',native)) == set(re.findall(r'set(?:F
 assert 'tabLens.draw(' in mixer and 'lens?.draw(' in mixer and 'appLenses[index]' in mixer
 assert 'glasmio.draw(' in (src/'GlassMaterial.kt').read_text()
 assert 'GlasmioLens()' in (src/'AmoledGlass.kt').read_text() and 'GlasmioLens()' in (src/'HudExtras.kt').read_text()
-assert 'fillGlass.draw(' in land and 'glass:GlasmioLens=trackGlass' in land and 'pressed,routeGlass)' in land
+assert 'trackGlass=GlasmioLens()' in land and 'glass:GlasmioLens=trackGlass' in land and 'pressed,routeGlass)' in land
 assert 'putInt("mixerTheme",2)' in s and 'putBoolean("exactLandscapeMode",true)' in s
 print('PASS: shared Glasmio uniforms, portrait, standard bars, settings, island, mixer, landscape surfaces')
 # Track the actual coefficients. Detect oscillation or an unfinished settle at
@@ -469,7 +469,7 @@ assert 'float px = max(0.7, min(size.x,size.y) / 110.0)' in lens
 assert 'setFloatUniform("height",r*.85f*depth.coerceIn(.1f,2f))' in adapter
 assert 'setFloatUniform("amount",r*1.10f*power)' in adapter
 assert 'cfg.landscapeRefraction/100f*(1f+.065f*touch)' in land
-assert 'morphEnergy' not in land.split('val nativeDrawn=')[1].split('val primary=')[0]
+assert 'held=if(pressed)1f else touch' in land
 assert 'landscapeDepth:Int=100' in fields and 'landscapeRefraction:Int=100' in fields
 print('PASS: comparison video tint, mixer radius and depth, hold-only landscape refraction')
 
@@ -512,3 +512,17 @@ slider=(src/'GlassSeekBar.kt').read_text()
 assert 'GlasmioLens()' in slider and 'super.onTouchEvent(event)' in slider
 assert 'setFloatUniform("splitX",x)' in slider and 'MotionEvent.ACTION_CANCEL' in slider
 print('PASS: portrait layout choice, secure window fit, setup and glass drag bindings')
+assert 'stableSurface=!installedLocked && enableStableSurface(root)' in module
+assert 'if(!mv.isMorphing())closeMixer()' in module
+assert 'horizontalBar=appSettings.horizontalBar && !appSettings.exactLandscapeMode' in mixer
+assert 'hudDuration,landscapeOptionSwitches[4],stepHaptics' in activity
+for w,h in [(360,720),(780,360),(245,250),(412,920)]:
+    for design in [204,272,276,344]:
+        unit=min(1,w*.96/design,h*.96/80)
+        for size,bound,outer in [(round(unit*design),w,300),(round(unit*80),h,380)]:
+            big=min(bound,max(outer,size))
+            for anchor in range(101):
+                start=round((bound-size)*anchor/100)
+                offset=max(0,min(bound-big,start+(size-big)//2))
+                assert offset<=start and start+size<=offset+big
+print('PASS: stable horizontal window, portrait mixer, shared number setting')

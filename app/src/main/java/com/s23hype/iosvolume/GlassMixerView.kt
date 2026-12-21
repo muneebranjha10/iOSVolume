@@ -18,7 +18,7 @@ internal class GlassMixerView(
     private val cyan:Boolean, private val activity:()->Unit, private val close:()->Unit, private var motionStyle:Int=1, primaryStream:Int=AudioManager.STREAM_MUSIC, appSettings:VolumeSettings=VolumeSettings(),
     private val volumeAccess:LocalVolumeAccess=LocalVolumeAccess(audio)
 ):android.widget.FrameLayout(context) {
-    private val horizontalBar=appSettings.horizontalBar
+    private val horizontalBar=appSettings.horizontalBar && !appSettings.exactLandscapeMode
     private val d=resources.displayMetrics.density
     private fun dp(v:Float)=v*d
     private val names=arrayOf(if(VolumeRoute.isCall(primaryStream))"Call" else "Media","Ringtone","Alarm","Notifications","System","Media")
@@ -375,7 +375,7 @@ internal class GlassMixerView(
         val panelH=mix(systemHeight,appsHeight,pageBlend.coerceIn(0f,1f)).coerceAtMost(height-2*pad)
         val panelW=(2*inner+w*count+spacing*(count-1)).coerceAtMost(width-2*pad)
         val leftEdge=if(this.right)width-pad-panelW else pad
-        val topEdge=pad
+        val topEdge=if(originSet && palette.exactLandscapeMode)(originCapsule.centerY()-panelH*.5f).coerceIn(pad,(height-pad-panelH).coerceAtLeast(pad)) else pad
         box.set(leftEdge,topEdge,leftEdge+panelW,topEdge+panelH)
         val left=box.left+inner
         val right=box.right-inner

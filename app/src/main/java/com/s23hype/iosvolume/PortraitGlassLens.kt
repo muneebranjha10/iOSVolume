@@ -11,6 +11,12 @@ import android.graphics.Shader
  * Do not keep a second copy of the captured bitmap or its local matrix.
  */
 internal class PortraitGlassLens {
+    private val number=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+        textAlign=android.graphics.Paint.Align.CENTER
+        isFakeBoldText=true
+    }
+    private var lastNumber=-1
+    private var digits=""
     private var nativeLens=GlasmioLens()
     fun clear(){nativeLens=GlasmioLens()}
 
@@ -34,6 +40,21 @@ internal class PortraitGlassLens {
             val y=box.bottom-box.width()*.51f
             val scale=box.width()*.0143f
             val line=box.bottom-box.height()*progress
+            if(cfg.landscapeShowNumber && expansion>.85f){
+                val value=(progress*100f+.5f).toInt()
+                if(lastNumber!=value){lastNumber=value;digits=value.toString()}
+                number.textSize=box.width()*.26f
+                val cy=box.top+box.width()*.51f
+                val baseline=cy-(number.ascent()+number.descent())*.5f
+                val save=c.save()
+                c.clipRect(box.left,box.top,box.right,line)
+                number.color=Color.argb((245*a).toInt(),255,255,255)
+                c.drawText(digits,x,baseline,number);c.restoreToCount(save)
+                val filled=c.save()
+                c.clipRect(box.left,line,box.right,box.bottom)
+                number.color=Color.argb((220*a).toInt(),60,60,65)
+                c.drawText(digits,x,baseline,number);c.restoreToCount(filled)
+            }
             if(line>y-scale*15f){
                 val save=c.save()
                 c.clipRect(box.left,box.top,box.right,line)
