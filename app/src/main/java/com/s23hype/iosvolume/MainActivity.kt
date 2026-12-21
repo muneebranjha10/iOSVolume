@@ -584,7 +584,10 @@ class MainActivity : Activity() {
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(20),dp(8),dp(20),dp(22));background=AmoledGlass.card(context,32f,true)}
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(122)))
-        header.addView(text("1.5.3  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.5.4  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text(WelcomeFlow.DESIGN_NOTICE,13f,0xffc8d3e3.toInt()).apply{
+            gravity=Gravity.CENTER
+        },LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -927,7 +930,9 @@ class MainActivity : Activity() {
         val about=section("About")
         about.addView(action("Setup & diagnostics"){flushSettings();welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.setup()},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.5.3",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.5.4",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text(WelcomeFlow.DESIGN_NOTICE+"\n\n"+WelcomeFlow.TRADEMARK_NOTICE,
+            13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})

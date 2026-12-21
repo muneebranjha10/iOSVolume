@@ -543,3 +543,6 @@ assert 'if(!retained)' in module and 'if(blurred!==bitmap)blurred?.recycle()' in
 app_gain=(src/'AppVolumePage.kt').read_text()
 assert 'row.target=row.confirmed/100f' in app_gain and 'if(actual!=null)row.confirmed=actual' in app_gain
 print('PASS: Faderfin identity, single-touch controls, rejected frames and app gain readback')
+assert 'header.addView(text(WelcomeFlow.DESIGN_NOTICE' in activity
+assert 'about.addView(text(WelcomeFlow.DESIGN_NOTICE' in activity and 'WelcomeFlow.TRADEMARK_NOTICE' in activity
+assert '$DESIGN_NOTICE' in welcome and 'Apple and iPhone are trademarks of Apple Inc.' in welcome

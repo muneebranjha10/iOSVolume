@@ -1,6 +1,6 @@
-# Faderfin — 1.5.3
+# Faderfin — 1.5.4
 
-Formerly iOSVolume. The Android package and settings provider are unchanged. This update cancels multi-touch volume drags, restores confirmed per-app levels on failed reads and releases rejected capture frames.
+Formerly iOSVolume. The Android package and settings provider are unchanged. The opening screen and About now credit the iPhone volume display as design inspiration and clarify independence from Apple. Version 1.5.3 cancels multi-touch volume drags, restores confirmed per-app levels on failed reads and releases rejected capture frames.
 
 Portrait uses a vertical capsule. Landscape restores the translucent 1.5.0 glass track and moving lens. Long press opens the vertical capsule mixer. **Volume bar → Bar controls → Show volume number** controls both orientations and starts off on fresh installs.
 
