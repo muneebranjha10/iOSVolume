@@ -501,7 +501,7 @@ internal class GlassMixerView(
         val glowAmount=1f-.76f*a
         val glowLevel=mix(originVolume,drawn[0],a).coerceIn(0f,1f)
         edgeGlow.halo(c,drawBox,corner,horizontalBar,glowAmount,1f,glowLevel,0f)
-        if(palette.exactLandscapeMode && horizontalBar){
+        if(palette.exactLandscapeMode){
             // Fade in the mixer panel behind the reference row, without
             // replacing its clear optical material in the first/last frames.
             if(a>.001f)glass(c,drawBox,corner,0,Color.argb(175,25,26,33),(a*255).toInt())
@@ -555,14 +555,21 @@ internal class GlassMixerView(
                 tr.right+=dp(3f)*max(elastic,0f)
             }
             val f=if(i==0)mix(originVolume,drawn[i],a).coerceIn(0f,1f) else drawn[i].coerceIn(0f,1f)
-            val alpha=(appear*255).toInt()
+            // Start and finish on the horizontal HUD, including its number
+            // and fill axis. Blend to the column before it becomes taller than wide.
+            val horizontalOrigin=i==0 && palette.exactLandscapeMode && originSet
+            val t=if(horizontalOrigin)((a-.05f)/.30f).coerceIn(0f,1f) else 1f
+            val column=t*t*(3f-2f*t)
+            if(column<1f){
+                referenceTrack.drawTrack(c,r,r.height()/96f,f,levels[0],1f-column,elastic,stretchVelocity[i],
+                    blurredBackdrop,backdrop,0f,audioGlyph)
+                if(column<=0f)continue
+            }
+            val alpha=(appear*column*255).toInt()
             if(horizontalBar){
-                if(i==0 && palette.exactLandscapeMode){
-                    referenceTrack.drawTrack(c,r,r.height()/96f,f,levels[0],appear,elastic,stretchVelocity[i],
-                        blurredBackdrop,backdrop,if(active==i)1f else 0f)
-                }else drawHorizontalRow(c,r,i,f,alpha)
+                drawHorizontalRow(c,r,i,f,alpha)
             }else if(i!=4) {
-                val rad=r.width()*.5f
+                val rad=min(r.width(),r.height())*.5f
                 // Same capsule treatment as the original volume panel: clear lens,
                 // straight fill boundary, rounded ends and a bottom anchored symbol.
                 val fillTop=r.bottom-r.height()*f

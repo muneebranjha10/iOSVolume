@@ -526,3 +526,5 @@ for w,h in [(360,720),(780,360),(245,250),(412,920)]:
                 offset=max(0,min(bound-big,start+(size-big)//2))
                 assert offset<=start and start+size<=offset+big
 print('PASS: stable horizontal window, portrait mixer, shared number setting')
+assert 'horizontalOrigin=i==0 && palette.exactLandscapeMode && originSet' in mixer
+assert '1f-column,elastic' in mixer and 'appear*column*255' in mixer
