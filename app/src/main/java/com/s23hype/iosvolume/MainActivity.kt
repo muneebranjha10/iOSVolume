@@ -574,6 +574,12 @@ class MainActivity : Activity() {
         menu.addView(action("Start here: choose your volume bar"){
             showPage(3,true)
         },0,LinearLayout.LayoutParams(-1,dp(54)).apply{bottomMargin=dp(12)})
+        menu.addView(text("Open source licenses", 13f, 0xffaab7ca.toInt()).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(48)
+            isFocusable = true
+            setOnClickListener { showLicenses() }
+        }, LinearLayout.LayoutParams(-1, -2))
         val appearance=section("Default material")
         themeChoice=GlassChoice(this,listOf("Frosted Glass","Live Blur","Liquid Glass")){update(settings.copy(theme=it))}
         appearance.addView(themeChoice,LinearLayout.LayoutParams(-1,dp(48)))
@@ -891,7 +897,6 @@ class MainActivity : Activity() {
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-        about.addView(action("Open source licenses"){showLicenses()},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
         footer=text("Made by s23_hype",11f,0xffaab7ca.toInt()).apply{gravity=Gravity.CENTER}
         body.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(20)})
         pageGroups[1]=mutableListOf(appearance,volumeAppearance,presets,optics)
