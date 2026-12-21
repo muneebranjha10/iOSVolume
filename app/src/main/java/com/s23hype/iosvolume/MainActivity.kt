@@ -502,7 +502,7 @@ class MainActivity : Activity() {
         val previous=currentPage
         currentPage=page.takeIf{it in pageNames} ?: 0
         val token=++pageSerial
-        pageTitle.text=if(currentPage==0)"iOSVolume" else tr(pageNames.getValue(currentPage))
+        pageTitle.text=if(currentPage==0)"Faderfin" else tr(pageNames.getValue(currentPage))
         backButton.visibility=if(currentPage==0)View.INVISIBLE else View.VISIBLE
         hero.visibility=if(currentPage==0)View.VISIBLE else View.GONE
         menu.visibility=if(currentPage==0)View.VISIBLE else View.GONE
@@ -573,7 +573,7 @@ class MainActivity : Activity() {
         backButton=MenuChevron(this,true).apply{contentDescription=tr("Back to menu");isClickable=true;isFocusable=true;background=AmoledGlass.ripple(context,22f,true);setOnClickListener{showPage(0,true)}}
         AppMotion.press(backButton,.90f)
         toolbar.addView(backButton,LinearLayout.LayoutParams(dp(44),dp(44)))
-        pageTitle=text("iOSVolume",23f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.025f;isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(dp(8),0,dp(8),0);setAutoSizeTextTypeUniformWithConfiguration(14,23,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
+        pageTitle=text("Faderfin",23f,Color.WHITE,true).apply{gravity=Gravity.CENTER;letterSpacing=-.025f;isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(dp(8),0,dp(8),0);setAutoSizeTextTypeUniformWithConfiguration(14,23,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
         toolbar.addView(pageTitle,LinearLayout.LayoutParams(0,dp(50),1f))
         toolbar.addView(text("文",18f,0xffd6e5ff.toInt(),true).apply{
             gravity=Gravity.CENTER;contentDescription=tr("Language");isClickable=true;isFocusable=true
@@ -584,7 +584,7 @@ class MainActivity : Activity() {
         shell.addView(toolbar,0,LinearLayout.LayoutParams(-1,-2))
         val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(dp(20),dp(8),dp(20),dp(22));background=AmoledGlass.card(context,32f,true)}
         header.addView(GlassHero(this),LinearLayout.LayoutParams(-1,dp(122)))
-        header.addView(text("1.5.2-beta  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
+        header.addView(text("1.5.3  ·  s23_hype",12f,0xffb5c8e8.toInt()).apply{gravity=Gravity.CENTER;setPadding(dp(14),dp(6),dp(14),dp(6));background=AmoledGlass.card(context,20f)},LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(14)})
         body.addView(header,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
         hero=header
         menu=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -781,20 +781,20 @@ class MainActivity : Activity() {
         behavior.addView(mediaDuringCalls,LinearLayout.LayoutParams(-1,dp(52)))
         val callHint=text("Adds a separate Media slider to the expanded mixer when call volume is active.",12f,0xffaab7ca.toInt())
         behavior.addView(callHint)
-        val exact=section("Exact iOS Bar")
+        val exact=section("Exact Faderfin Bar")
         standardExactGroup=exact
-        exactIosSwitch=Switch(this).apply{text=tr("Exact iOS Bar");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(if(previewLandscape)settings.copy(exactIosBar=checked) else settings.copy(portraitReference=checked))}}
+        exactIosSwitch=Switch(this).apply{text=tr("Exact Faderfin Bar");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(if(previewLandscape)settings.copy(exactIosBar=checked) else settings.copy(portraitReference=checked))}}
         exact.addView(exactIosSwitch,LinearLayout.LayoutParams(-1,dp(52)))
         exactMaterialChoice=GlassChoice(this,listOf("Liquid Glass","Blur")){if(!updating)update(if(previewLandscape)settings.copy(exactMaterial=it) else settings.copy(portraitMaterial=it))}
         exact.addView(exactMaterialChoice,LinearLayout.LayoutParams(-1,dp(46)))
         exact.addView(text("This optional profile changes the shape and motion for the selected orientation.",12f,0xffaab7ca.toInt()),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         exact.addView(action("Animation studio"){showPage(6,true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-        val ios=section("Optional iOS refinements")
+        val ios=section("Optional Faderfin refinements")
         compactSizeSwitch=Switch(this).apply{text=tr("Compact panel dimensions");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(compactSize=checked))}}
         ios.addView(compactSizeSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});compactSizeSwitch.minHeight=dp(52)
         bodyRefractionSwitch=Switch(this).apply{text=tr("Full-surface refraction");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(bodyRefraction=checked))}}
         ios.addView(bodyRefractionSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});bodyRefractionSwitch.minHeight=dp(52)
-        fluidMotionSwitch=Switch(this).apply{text=tr("Fluid iOS springs");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(fluidMotion=checked))}}
+        fluidMotionSwitch=Switch(this).apply{text=tr("Fluid Faderfin springs");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(fluidMotion=checked))}}
         ios.addView(fluidMotionSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});fluidMotionSwitch.minHeight=dp(52)
         holdExpandSwitch=Switch(this).apply{text=tr("Hold thin bar to expand");setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->if(!updating)update(settings.copy(holdExpand=checked))}}
         ios.addView(holdExpandSwitch,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4)});holdExpandSwitch.minHeight=dp(52)
@@ -927,7 +927,7 @@ class MainActivity : Activity() {
         val about=section("About")
         about.addView(action("Setup & diagnostics"){flushSettings();welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.setup()},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
         about.addView(action("Language"){UiText.choose(this)},LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
-        about.addView(text("1.5.2-beta",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+        about.addView(text("1.5.3",14f,0xffb8eaff.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
         about.addView(text(FeatureHelp.help(this,"Safety"),13f,0xffc8d3e3.toInt()),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
         about.addView(action("Telegram · @s23_hype"){WelcomeFlow.openChannel(this)},LinearLayout.LayoutParams(-1,dp(46)))
         about.addView(action("Privacy information"){welcome?.dismiss();welcome=WelcomeFlow(this);welcome?.show(true)},LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
@@ -1354,7 +1354,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
             when(e.actionMasked){
                 MotionEvent.ACTION_DOWN->{parent.requestDisallowInterceptTouchEvent(true);demoAnimator?.cancel();previewTouchX=e.x;previewDownLevel=level;demoReveal=1f;return true}
                 MotionEvent.ACTION_MOVE->{val next=(previewDownLevel+(e.x-previewTouchX)/(phone.width()*.45f).coerceAtLeast(1f)).coerceIn(0f,1f);stretch=((next-level)*16f).coerceIn(-1f,1f);level=next;scenePhase=(scenePhase+.012f)%1f;invalidate();return true}
-                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{parent.requestDisallowInterceptTouchEvent(false);stretch=0f;invalidate();performClick();return true}
+                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{parent.requestDisallowInterceptTouchEvent(false);stretch=0f;invalidate();if(e.actionMasked==MotionEvent.ACTION_UP)performClick();return true}
             }
             return true
         }
@@ -1380,7 +1380,7 @@ private class PositionPreview(context:Context,private val interactive:Boolean=tr
                 }
                 return true
             }
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{parent.requestDisallowInterceptTouchEvent(false);performClick();return true}
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{parent.requestDisallowInterceptTouchEvent(false);if(e.actionMasked==MotionEvent.ACTION_UP)performClick();return true}
         }
         return true
     }

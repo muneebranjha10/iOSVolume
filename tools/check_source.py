@@ -528,3 +528,18 @@ for w,h in [(360,720),(780,360),(245,250),(412,920)]:
 print('PASS: stable horizontal window, portrait mixer, shared number setting')
 assert 'horizontalOrigin=i==0 && palette.exactLandscapeMode && originSet' in mixer
 assert '1f-column,elastic' in mixer and 'appear*column*255' in mixer
+
+# Product identity is independent of the LSPosed package used for upgrades.
+manifest=ET.parse(root/'app/src/main/AndroidManifest.xml').getroot()
+assert manifest.find('application').attrib['{http://schemas.android.com/apk/res/android}label']=='Faderfin'
+assert 'applicationId = "com.s23hype.iosvolume"' in build
+assert f'versionName = "{version}"' in build
+for ui in (activity,welcome):
+    assert 'Faderfin' in ui and 'iOSVolume ' not in ui and '-beta' not in ui
+assert 'showLicenses(' not in activity
+assert 'touchGate.dispatch(' in capsule and 'touchGate.dispatch(' in (src/'GlassMixerView.kt').read_text()
+assert 'cancel.action=MotionEvent.ACTION_CANCEL' in capsule
+assert 'if(!retained)' in module and 'if(blurred!==bitmap)blurred?.recycle()' in module
+app_gain=(src/'AppVolumePage.kt').read_text()
+assert 'row.target=row.confirmed/100f' in app_gain and 'if(actual!=null)row.confirmed=actual' in app_gain
+print('PASS: Faderfin identity, single-touch controls, rejected frames and app gain readback')

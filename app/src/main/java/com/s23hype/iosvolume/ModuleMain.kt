@@ -1415,6 +1415,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                         if (bitmap == null || bitmap.width < 2 || bitmap.height < 2) {
                             if(blurred!==bitmap)blurred?.recycle();bitmap?.recycle();retry();return@post
                         }
+                        var retained=false
                         try {
                             if (!dialog.isShowing) { close(); return@post }
                             if (!(if(mixer!=null) mixerAllowed() else mediaOnly() || SystemClock.uptimeMillis()<mixerGraceUntil)) { main.postDelayed(tick,100L); return@post }
@@ -1432,6 +1433,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                             val sx=bitmap.width.toFloat()/source.width(); val sy=bitmap.height.toFloat()/source.height()
                             if(landscapeHud && !hasBackdrop)Log.i("iOSVolume","Landscape capture accepted: sharp="+bitmap.width+"x"+bitmap.height+
                                 "; soft="+(blurred?.width ?: 0)+"x"+(blurred?.height ?: 0)+"; crop="+source.toShortString())
+                            retained=true
                             lastGlassFrame=bitmap;lastBlurFrame=blurred;lastGlassCrop=Rect(source);lastGlassX=sx;lastGlassY=sy
                             val mv=mixer
                             // A failed blur pass must not silently freeze the sharp optical frame.
@@ -1443,6 +1445,13 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
                             val period = captureInterval()
                             main.postDelayed(tick,(period-(SystemClock.uptimeMillis()-lastCaptureStart)).coerceAtLeast(1L))
                         } catch (e: Exception) { Log.w("iOSVolume", "Backdrop rejected; keeping capsule visible", e); retry() }
+                        finally {
+                            // Only frames that never reached a view are safe to recycle.
+                            if(!retained){
+                                if(blurred!==bitmap)blurred?.recycle()
+                                bitmap.recycle()
+                            }
+                        }
                     }
                     }
                 }

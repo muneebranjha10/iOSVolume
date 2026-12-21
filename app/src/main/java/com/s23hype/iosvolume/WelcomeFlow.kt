@@ -77,7 +77,7 @@ internal class WelcomeFlow(private val activity:Activity){
         // Window animation handles both entrance and dismissal without delaying consent actions.
     }
     private fun privacy(review:Boolean){
-        page(1,"Privacy & data","iOSVolume 1.5.2-beta",!review){box->
+        page(1,"Privacy & data","Faderfin 1.5.3",!review){box->
             box.addView(button("Language",false){UiText.choose(activity)},LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
             val info=label("• Appearance settings and selected app identifiers are stored on your device.\n\n• SystemUI samples the visible screen in memory for live blur and glass. The module does not save or upload captured frames.\n\n• Audio stream, output device and app playback information are used for volume controls. The module does not record microphone audio.\n\n• No analytics, account or remote data submission is added. Telegram is optional and opens externally. This acknowledgement controls the settings app, not LSPosed activation.",13f,0xffd0d7e3.toInt()).apply{gravity=Gravity.START;setLineSpacing(dp(2).toFloat(),1f)}
             box.addView(info,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(15)})
@@ -88,7 +88,7 @@ internal class WelcomeFlow(private val activity:Activity){
         }
     }
     fun setup(){
-        page(0,"Set up iOSVolume","1. Enable iOSVolume in LSPosed and select System UI only.\n2. Restart System UI or reboot after activation.\n3. Press a volume key to test the bar.",true){box->
+        page(0,"Set up Faderfin","1. Enable Faderfin in LSPosed and select System UI only.\n2. Restart System UI or reboot after activation.\n3. Press a volume key to test the bar.",true){box->
             val current=VolumeSettings.local(activity)
             val size=label("Panel size · ${current.portraitScale}%",15f,Color.WHITE,true)
             box.addView(size,LinearLayout.LayoutParams(-1,-2))
@@ -113,7 +113,7 @@ internal class WelcomeFlow(private val activity:Activity){
                 minHeight=dp(48)
             }
             box.addView(locked,LinearLayout.LayoutParams(-1,-2))
-            val status=label("Optional root check reads recent iOSVolume messages from System UI on this device. Nothing is saved or uploaded. You can skip it.",13f,0xffbecfe4.toInt())
+            val status=label("Optional root check reads recent Faderfin messages from System UI on this device. Nothing is saved or uploaded. You can skip it.",13f,0xffbecfe4.toInt())
             status.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
             box.addView(status,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
             lateinit var check:Button

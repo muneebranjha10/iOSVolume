@@ -728,7 +728,11 @@ internal class GlassMixerView(
         } catch(e:Exception) { android.util.Log.w("iOSVolume","Stream adjustment rejected: "+names[i],e);lastWritten=-1;levels[i]=(volumeAccess.read(streams[i])?.let{it.toFloat()/maxima[i]} ?: levels[i]).coerceIn(0f,1f) }
         refreshLevels(); animateLevels()
     }
+    private val touchGate=SingleTouchGate()
     fun handle(e:MotionEvent) {
+        touchGate.dispatch(e){ handleSingleTouch(it); true }
+    }
+    private fun handleSingleTouch(e:MotionEvent) {
         activity()
         if(returning || progress<.94f) return
         calculateLayout()

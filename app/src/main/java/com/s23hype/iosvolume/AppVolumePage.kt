@@ -30,6 +30,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
         var stretchTarget=0f
         var stretchUntil=0L
         var lastSent=item.value
+        var confirmed=item.value
         var writeSerial=0
     }
     private val ui=Handler(Looper.getMainLooper())
@@ -139,7 +140,7 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
                             existing.stretchTarget=(delta*7f).coerceIn(-1f,1f)
                             existing.stretchUntil=SystemClock.uptimeMillis()+115L
                         }
-                        existing.target=next;existing.lastSent=item.value
+                        existing.target=next;existing.lastSent=item.value;existing.confirmed=item.value
                         existing
                     }else Row(item)
                 }
@@ -158,13 +159,17 @@ internal class AppVolumePage(private val host:View,private val audio:AudioManage
             // Confirm the applied gain even if the vendor setter returns normally.
             // A newer drag write supersedes this result.
             val actual=read(uid)
-            if(!ok || (actual!=null && actual!=value)){
-                ui.post{
-                    if(!disposed && writeToken==row.writeSerial && row in rows && row.lastSent==value){
-                        status="Volume change rejected"
-                        val restored=actual ?: (row.level*100f).roundToInt().coerceIn(0,100)
-                        row.target=restored/100f;row.lastSent=restored;start();host.invalidate()
-                    }
+            ui.post reconcile@{
+                if(disposed || row !in rows)return@reconcile
+                // The worker is serial. Save intermediate confirmations without
+                // letting them override a newer drag position.
+                if(actual!=null)row.confirmed=actual
+                if(writeToken!=row.writeSerial || row.lastSent!=value)return@reconcile
+                if(!ok || actual!=value){
+                    status=if(actual==null)"Unable to confirm app volume" else "Volume change rejected"
+                    row.target=row.confirmed/100f
+                    row.lastSent=row.confirmed
+                    start();host.invalidate()
                 }
             }
         }

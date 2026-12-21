@@ -1,4 +1,4 @@
-name: Build iOSVolume
+name: Build Faderfin
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -28,14 +28,17 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           "$BUILD_TOOLS/aapt" dump badging "$APK" > apk-badging.txt
           head -15 apk-badging.txt
+          grep -E "^application(-label:|: label=)'Faderfin'" apk-badging.txt
+          VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          grep -F "versionName='$VERSION'" apk-badging.txt
           grep -Fx "sdkVersion:'35'" apk-badging.txt
           python3 tools/check_apk.py "$APK"
       - name: Name APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk 'dist/iOS Volume Bar.apk'
+          cp app/build/outputs/apk/debug/app-debug.apk 'dist/Faderfin.apk'
       - uses: actions/upload-artifact@v4
         with:
-          name: iOS Volume Bar
-          path: dist/iOS Volume Bar.apk
+          name: Faderfin
+          path: dist/Faderfin.apk
           if-no-files-found: error

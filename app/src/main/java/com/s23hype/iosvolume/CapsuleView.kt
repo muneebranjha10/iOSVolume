@@ -642,6 +642,7 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
                 doubleTap.reset();routePressed=true;routePointer=e.getPointerId(0);onExpandedByTouch?.invoke();invalidate();return true
             }
             if(!geometry.track.contains(e.x,e.y)){doubleTap.reset();return false}
+            removeCallbacks(openAfterHaptic)
             landscapePointer=e.getPointerId(0);tapDownAt=e.eventTime;dragging=true;holdTarget=1f;hasDragged=false;downX=e.x;downY=e.y;downLevel=target;lastDragFraction=target
             onExpandedByTouch?.invoke();removeCallbacks(compact)
             removeCallbacks(longPress);postDelayed(longPress,430L);start();return true
@@ -734,7 +735,9 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         edgeGlow.rim(c,shape,radius,true,vis,expansion,progress,glowPulse);lastShape.set(shape)
         drawVolumeTitle(c,expansion,vis)
     }
-    fun handle(e: MotionEvent): Boolean {
+    private val touchGate=SingleTouchGate()
+    fun handle(e: MotionEvent): Boolean = touchGate.dispatch(e, ::handleSingleTouch)
+    private fun handleSingleTouch(e: MotionEvent): Boolean {
         if(palette.exactLandscapeMode)return handleLandscapeGlass(e)
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -811,4 +814,24 @@ internal class CapsuleView(context: Context, initial: Float, private val adjust:
         return false
     }
     override fun performClick(): Boolean { super.performClick(); return true }
+}
+
+
+/** Cancel once on a second finger. Never transfer volume control to another pointer. */
+internal class SingleTouchGate {
+    private var blocked=false
+    fun dispatch(event:MotionEvent, handle:(MotionEvent)->Boolean):Boolean {
+        if(event.actionMasked==MotionEvent.ACTION_DOWN)blocked=false
+        if(blocked)return true
+        if(event.pointerCount<=1)return handle(event)
+        blocked=true
+        val cancel=MotionEvent.obtain(event)
+        try {
+            cancel.action=MotionEvent.ACTION_CANCEL
+            handle(cancel)
+        } finally {
+            cancel.recycle()
+        }
+        return true
+    }
 }
