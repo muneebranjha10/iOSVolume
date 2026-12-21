@@ -1,12 +1,10 @@
-# iOSVolume — 1.5.1-beta
+# iOSVolume — 1.5.2-beta
 
-The horizontal HUD uses a white left-to-right fill with the same glass on its empty portion as the portrait bar. Long press opens the vertical capsule mixer. **Volume bar → Show volume number** controls both orientations and starts off on fresh installs.
-
-Choose **Volume bar → Portrait → Horizontal** for the landscape glass slider in portrait. Its position is saved separately. Vertical remains the default. Drag a glass thumb to change size or position.
+Portrait uses a vertical capsule. Landscape restores the translucent 1.5.0 glass track and moving lens. Long press opens the vertical capsule mixer. **Volume bar → Bar controls → Show volume number** controls both orientations and starts off on fresh installs.
 
 After the privacy screen, finish setup once. Reopen it from **About → Setup & diagnostics**. The optional superuser check reads only recent iOSVolume log entries from the current System UI process. It cannot activate LSPosed, change the scope or restart System UI. A missing log entry is inconclusive.
 
-On keyguard, portrait uses a vertical capsule sized to the secure Samsung window, even with Horizontal selected. Screen sampling and the expanded mixer stay disabled. Unsupported windows retain Samsung controls.
+On keyguard, portrait uses a vertical capsule sized to the secure Samsung window. Screen sampling and the expanded mixer stay disabled. Unsupported windows retain Samsung controls.
 
 The home screen now offers Volume bar, Mixer and About. The longer thin bar keeps the narrow width and Full first timing from 1.4.8. Advanced styling and motion options are hidden. Existing preferences remain readable.
 

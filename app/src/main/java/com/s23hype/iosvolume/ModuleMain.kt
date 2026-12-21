@@ -501,8 +501,7 @@ private class VolumeSession(private val dialog: Dialog, private val burst: Volum
     private fun landscapeSettings(source:VolumeSettings):VolumeSettings {
         val bounds=screenBounds()
         val landscape=bounds.width()>bounds.height()
-        return if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0,
-            portraitBarStyle=if(source.portraitBarStyle==4)0 else source.portraitBarStyle).forDisplay(landscape) else source.forDisplay(landscape)
+        return if(locked())source.copy(exactLandscapeMode=false,portraitExtras=0,landscapeExtras=0).forDisplay(landscape) else source.forDisplay(landscape)
     }
     private var sessionPreferences=cachedSettings
     private var settings = landscapeSettings(sessionPreferences)

@@ -562,7 +562,7 @@ internal class GlassMixerView(
             val column=t*t*(3f-2f*t)
             if(column<1f){
                 referenceTrack.drawTrack(c,r,r.height()/96f,f,levels[0],1f-column,elastic,stretchVelocity[i],
-                    blurredBackdrop,backdrop,0f,audioGlyph)
+                    blurredBackdrop,backdrop,0f)
                 if(column<=0f)continue
             }
             val alpha=(appear*column*255).toInt()
